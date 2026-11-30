@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Check, Lock, Pencil, Send } from 'lucide-react';
+import { Briefcase, Lock, Pencil, X } from 'lucide-react';
 import MasterAvatar from '@/components/masters/MasterAvatar';
 import PaywallModal from '@/components/workspace/PaywallModal';
 import { getMasterBySlug } from '@/lib/masters';
@@ -63,23 +63,53 @@ function TypingDots() {
   );
 }
 
+type SpecialistDeliverable = {
+  task: string;
+  label: string;
+  labelEn: string;
+  ticker: string | null;
+  model: string;
+  content: string;
+  disclaimer: string;
+};
+
+export type DeskResultPanel = 'auto' | 'chat' | 'report';
+
 export default function DeskThread({
   plan,
   skipPaywall = false,
   trialUsed = false,
   mode = 'isolated',
+  initialQuestion,
+  embedded = false,
+  groups = null,
+  seatCap = null,
+  panel = 'auto',
+  task = null,
 }: {
   plan: PlanId;
   skipPaywall?: boolean;
   trialUsed?: boolean;
   mode?: DeskMode;
+  initialQuestion?: string;
+  embedded?: boolean;
+  groups?: string[] | null;
+  seatCap?: number | null;
+  panel?: DeskResultPanel;
+  task?: string | null;
 }) {
   const params = useSearchParams();
-  const [draft, setDraft] = useState(() => (params.get('q') ?? '').trim().slice(0, 500));
+  const qFromUrl = (params.get('q') ?? '').trim();
+  const taskFromUrl = (params.get('task') ?? '').trim();
+  const [draft, setDraft] = useState(() =>
+    (initialQuestion ?? qFromUrl).trim().slice(0, 12000)
+  );
   const [question, setQuestion] = useState('');
   const [agenda, setAgenda] = useState<DeskPlan | null>(null);
   const [briefs, setBriefs] = useState<IndependentBrief[]>([]);
   const [assembly, setAssembly] = useState<Assembly | null>(null);
+  const [specialist, setSpecialist] = useState<SpecialistDeliverable | null>(null);
+  const [organicRun, setOrganicRun] = useState(true);
   const [ticker, setTicker] = useState<string | null>(null);
   const [seatTotal, setSeatTotal] = useState(0);
   const [phase, setPhase] = useState<'idle' | 'planning' | 'planned' | 'streaming' | 'done'>('idle');
@@ -95,18 +125,33 @@ export default function DeskThread({
   const meta = PLANS[plan];
 
   const autoScan = useRef(false);
+  const autoInitial = useRef(false);
+  const autoConfirmed = useRef(false);
   const busy = phase === 'planning' || phase === 'streaming';
   const blocked = hardLock && !revealed;
   const hideRemainder = teaserOn && !revealed && !skipPaywall;
   const openBriefs = hideRemainder ? briefs.slice(0, TEASER_BRIEF_COUNT) : briefs;
   const lockedBriefs = hideRemainder ? briefs.slice(TEASER_BRIEF_COUNT) : [];
+  const hideComposer = embedded && Boolean(initialQuestion);
+  const running = phase === 'planning' || phase === 'streaming' || phase === 'planned';
+  const effectivePanel: 'chat' | 'report' =
+    panel === 'chat'
+      ? 'chat'
+      : panel === 'report'
+        ? 'report'
+        : seatCap != null && seatCap > 0 && seatCap <= 4
+          ? 'chat'
+          : agenda && agenda.seats.length <= 4
+            ? 'chat'
+            : 'report';
+  const [notesOpen, setNotesOpen] = useState(false);
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
   }, [briefs.length, assembly, agenda, phase, question]);
 
   useEffect(() => {
-    if (phase !== 'idle' || draft) return;
+    if (initialQuestion || phase !== 'idle' || draft) return;
     const fromClerk = params.get('q')?.trim();
     if (fromClerk) {
       setDraft(fromClerk.slice(0, 500));
@@ -123,17 +168,19 @@ export default function DeskThread({
     }
     const hook = PRIVATE_HOOKS.find((h) => h.slug === co);
     setDraft(hook?.prompt ?? privateDeskPrompt(co));
-  }, [params, phase, draft]);
+  }, [params, phase, draft, initialQuestion]);
 
   function resetRun() {
     setAgenda(null);
     setBriefs([]);
     setAssembly(null);
+    setSpecialist(null);
     setTicker(null);
     setSeatTotal(0);
     setError('');
     setModelNote('');
     setLiveModel(null);
+    autoConfirmed.current = false;
   }
 
   function lockTrial(message = TRIAL_FORBIDDEN.error) {
@@ -142,31 +189,76 @@ export default function DeskThread({
     setError(message);
   }
 
-  async function proposeFrom(message: string) {
+  async function proposeFrom(
+    message: string,
+    opts?: { organic?: boolean; forceMasters?: boolean; explicitTask?: string | null }
+  ) {
     if (!message || blocked) return;
+    const useOrganic = opts?.organic !== false;
     resetRun();
-    setPhase('planning');
+    setOrganicRun(useOrganic);
     setQuestion(message);
     setDraft('');
+    autoConfirmed.current = true;
+    setPhase('streaming');
+    setNotesOpen(false);
     try {
-      const res = await fetch('/api/desk/plan', {
+      const run = await fetch('/api/desk/convene', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message, plan }),
+        body: JSON.stringify({
+          message,
+          plan,
+          mode,
+          groups: groups ?? undefined,
+          seatCap: seatCap ?? undefined,
+          organic: useOrganic,
+          task: opts?.explicitTask ?? task ?? (taskFromUrl || undefined),
+          forceMasters: opts?.forceMasters ?? undefined,
+          replyStyle: panel === 'chat' ? 'news-chat' : 'research',
+        }),
       });
-      const data = (await res.json()) as DeskPlan & { error?: string; code?: string };
-      if (res.status === 403 || data.code === 'trial_used') {
-        lockTrial(data.error || TRIAL_FORBIDDEN.error);
+      if (!run.ok || !run.body) {
+        const fail = (await run.json().catch(() => ({}))) as { error?: string; code?: string };
+        if (run.status === 403 || fail.code === 'trial_used') {
+          lockTrial(fail.error || TRIAL_FORBIDDEN.error);
+          setPhase('idle');
+          return;
+        }
+        setError(fail.error || 'The desk could not convene.');
         setPhase('idle');
         return;
       }
-      if (!res.ok || data.error) {
-        setError(data.error || 'Could not draft a plan.');
-        setPhase('idle');
-        return;
-      }
-      setAgenda(data);
-      setPhase('planned');
+      await readSse(run, (event, payload) => {
+        if (event === 'start') {
+          const start = payload as {
+            ticker: string | null;
+            seatCount: number;
+            modelNote?: string;
+            liveModel?: boolean;
+            agenda?: DeskPlan;
+          };
+          setTicker(start.ticker);
+          setSeatTotal(start.seatCount);
+          if (start.agenda) setAgenda(start.agenda);
+          if (start.modelNote) setModelNote(start.modelNote);
+          if (typeof start.liveModel === 'boolean') setLiveModel(start.liveModel);
+        }
+        if (event === 'brief') {
+          setBriefs((prev) => [...prev, payload as IndependentBrief]);
+        }
+        if (event === 'clerk') {
+          setAssembly(payload as Assembly);
+        }
+        if (event === 'specialist') {
+          setSpecialist(payload as SpecialistDeliverable);
+        }
+        if (event === 'error') {
+          const err = payload as { error?: string };
+          setError(err.error || 'Convening failed.');
+        }
+      });
+      setPhase('done');
     } catch {
       setError('Network error — try again.');
       setPhase('idle');
@@ -180,6 +272,13 @@ export default function DeskThread({
     autoScan.current = true;
     void proposeFrom(OPPORTUNITY_PROMPT);
   }, [params, plan, blocked]);
+
+  useEffect(() => {
+    const q = (initialQuestion ?? qFromUrl).trim();
+    if (!q || autoInitial.current || blocked) return;
+    autoInitial.current = true;
+    void proposeFrom(q);
+  }, [initialQuestion, qFromUrl, blocked]);
 
   async function propose(e: FormEvent, preset?: string) {
     e.preventDefault();
@@ -211,151 +310,136 @@ export default function DeskThread({
     setPaywallOpen(true);
   }, [briefs.length, skipPaywall, revealed]);
 
-  async function confirm() {
-    if (!agenda || busy || blocked) return;
-    setPhase('streaming');
-    setBriefs([]);
-    setAssembly(null);
-    try {
-      const res = await fetch('/api/desk/convene', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: agenda.question, plan, mode }),
-      });
-      if (!res.ok || !res.body) {
-        const fail = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-        if (res.status === 403 || fail.code === 'trial_used') {
-          lockTrial(fail.error || TRIAL_FORBIDDEN.error);
-          setPhase('idle');
-          return;
-        }
-        setError(fail.error || 'The desk could not convene.');
-        setPhase('planned');
-        return;
-      }
-      await readSse(res, (event, data) => {
-        if (event === 'start') {
-          const start = data as {
-            ticker: string | null;
-            seatCount: number;
-            modelNote?: string;
-            liveModel?: boolean;
-          };
-          setTicker(start.ticker);
-          setSeatTotal(start.seatCount);
-          if (start.modelNote) setModelNote(start.modelNote);
-          if (typeof start.liveModel === 'boolean') setLiveModel(start.liveModel);
-        }
-        if (event === 'brief') {
-          setBriefs((prev) => [...prev, data as IndependentBrief]);
-        }
-        if (event === 'clerk') {
-          setAssembly(data as Assembly);
-        }
-        if (event === 'error') {
-          const err = data as { error?: string };
-          setError(err.error || 'Convening failed.');
-        }
-      });
-      setPhase('done');
-    } catch {
-      setError('Network error — try again.');
-      setPhase('planned');
-    }
-  }
-
   return (
     <>
-    <div className="chrome-frame chrome-frame-fixed">
+    <div className={`chrome-frame chrome-frame-fixed ${embedded ? 'desk-thread-embedded' : ''}`}>
       <div className="chrome-frame-inner desk-console">
-      <div className="desk-console-head">
-        <div className="text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">
-          Live desk · {meta.name} · {meta.seats} seats · {mode === 'handoff' ? 'division of labor' : 'isolated'}
+      {!embedded ? (
+        <div className="desk-console-head">
+          <div className="text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">
+            Ask masters · {meta.name} · {meta.seats} masters ·{' '}
+            {mode === 'handoff' ? 'pass notes along' : 'write alone'}
+          </div>
+          <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">
+            Type a question → Send → masters write
+          </h2>
+          <p className="text-sm text-slate-600 mt-1">
+            Each unlocked master writes alone. Notes are stacked after — never averaged into a buy tip.
+            Not investment advice.
+          </p>
         </div>
-        <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 mt-1">
-          {mode === 'handoff'
-            ? 'You send one question. Later seats may read earlier notes.'
-            : 'You send one question. Frontier models run the legend twins.'}
-        </h2>
-        <p className="text-sm text-slate-600 mt-1">
-          {mode === 'handoff'
-            ? 'Trend → cycle → selection → debate. Peers in the same group still cannot see each other. The clerk stacks — never averages. Not a recommendation.'
-            : 'You confirm the agenda. Each digital twin writes alone. The clerk stacks — never averages. Not a recommendation.'}
-        </p>
-      </div>
+      ) : (
+        <div className="desk-console-head !pb-2">
+          <div className="text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase">
+            Ask masters · {meta.name} · {meta.seats} · on this page
+          </div>
+        </div>
+      )}
       <div className="desk-console-body">
 
         {liveModel === false && (
           <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <strong className="font-semibold">Methodology cards only.</strong> DeepSeek is not active on this
-            server — briefs are template-generated until <code className="text-xs">DEEPSEEK_API_KEY</code> is set
-            in Vercel Production with a real key value, then redeploy.
+            <strong className="font-semibold">Demo mode.</strong> Live AI is off on this server — you
+            still see methodology templates. Production needs a model key, then redeploy.
           </div>
         )}
 
-        {blocked && (
-          <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-700">
-              Trial used — choose a desk to continue. Remaining briefs stay locked.
+        {blocked ? (
+          <div className="mb-5 rounded-2xl border border-[#0052d9]/25 bg-blue-50/50 p-5 md:p-6">
+            <div className="text-xs font-bold tracking-widest text-[#0052d9] uppercase mb-2">
+              Free trial finished
+            </div>
+            <h3 className="text-lg font-extrabold text-slate-900">
+              Unlock to ask the masters again
+            </h3>
+            <p className="mt-2 text-sm text-slate-600 max-w-xl">
+              Observer includes one free research run. That run is used. Upgrade to Analyst to type a
+              ticker, press Send, and get master notes again. Remaining locked notes stay closed until
+              then.
             </p>
-            <button type="button" onClick={() => setPaywallOpen(true)} className="btn-primary text-sm">
-              Unlock Analyst · $19
-            </button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setPaywallOpen(true)} className="btn-primary text-sm">
+                Unlock Analyst · $19/mo
+              </button>
+              <Link href="/pricing" className="btn-secondary text-sm">
+                Compare plans
+              </Link>
+            </div>
+            <p className="mt-4 text-xs text-slate-400">
+              After unlock you can ask things like: Research AAPL · Invert MSFT · Bitcoin on-chain
+            </p>
           </div>
+        ) : !hideComposer ? (
+          <>
+            <form onSubmit={(e) => propose(e)} className="mb-3">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                Step 1 · Your question
+              </label>
+              <div className="workspace-home-ctx-row">
+                <span className="workspace-home-ctx-chip">
+                  <Briefcase className="h-3.5 w-3.5" strokeWidth={2.25} />
+                  Ask masters
+                  <Link href="/dashboard" className="workspace-home-ctx-x" aria-label="Back to Home">
+                    <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  </Link>
+                </span>
+              </div>
+              <div className="desk-console-input-group">
+                <input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="e.g. AAPL · Invert MSFT · or a full question"
+                  className="desk-console-input disabled:bg-slate-50 disabled:text-slate-400"
+                  aria-label="Ask the masters"
+                  disabled={busy}
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !draft.trim()}
+                  className="btn-action-pill desk-console-btn !h-auto disabled:opacity-50"
+                >
+                  Send
+                </button>
+              </div>
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                Send runs the desk — you get Running, then master notes.
+              </p>
+            </form>
+
+            {error && <p className="mb-3 text-sm text-red-600">{error}</p>}
+
+            <div className="flex flex-wrap items-center gap-2 mb-5">
+              <span className="text-xs text-slate-400">Quick starts</span>
+              {SUGGESTIONS.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => propose(e, s.prompt)}
+                  className="desk-console-chip px-2.5 py-1 text-xs font-semibold text-[#0052d9] border border-[#0052d9]/30 bg-white hover:bg-blue-50 transition-colors disabled:opacity-50"
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          error ? <p className="mb-3 text-sm text-red-600">{error}</p> : null
         )}
-
-        <form onSubmit={(e) => propose(e)} className="mb-3">
-          <div className="desk-console-input-group">
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={
-                blocked
-                  ? 'Trial used — unlock a desk to ask again'
-                  : 'Ask the committee — ticker, or no ticker to scan opportunities'
-              }
-              className="desk-console-input disabled:bg-slate-50 disabled:text-slate-400"
-              aria-label="Ask the committee"
-              disabled={busy || blocked}
-            />
-            <button
-              type="submit"
-              disabled={busy || blocked || !draft.trim()}
-              className="btn-primary desk-console-btn !py-0 !px-5 text-sm disabled:opacity-50"
-            >
-              Plan
-              <Send className="h-4 w-4" strokeWidth={2.5} />
-            </button>
-          </div>
-        </form>
-
-        {error && !blocked && <p className="mb-3 text-sm text-red-600">{error}</p>}
-        {error && blocked && <p className="mb-3 text-sm text-slate-500">{error}</p>}
-
-        <div className="flex flex-wrap items-center gap-2 mb-5">
-          <span className="text-xs text-slate-400">Try</span>
-          {SUGGESTIONS.map((s) => (
-            <button
-              key={s.label}
-              type="button"
-              disabled={busy || blocked}
-              onClick={(e) => propose(e, s.prompt)}
-              className="desk-console-chip px-2.5 py-1 text-xs font-semibold text-[#0052d9] border border-[#0052d9]/30 bg-white hover:bg-blue-50 transition-colors disabled:opacity-50"
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
 
         <div
           ref={threadRef}
           className="desk-console-thread p-4 md:p-5 space-y-3"
         >
-          {phase === 'idle' && !question && (
+          {phase === 'idle' && !question && !blocked && (
             <p className="text-sm text-slate-500 py-8 text-center">
-              No ticker yet? Ask what is on the opportunity board, the crypto board, or emerging
-              markets — or type a US ticker when you already have a name. Isolated briefs never
-              say you should buy. There is no buy button.
+              Type a US ticker (AAPL) or a full question above, then press Send. Or tap a quick start.
+              Masters write notes — they never say “you should buy.”
+            </p>
+          )}
+          {phase === 'idle' && !question && blocked && (
+            <p className="text-sm text-slate-400 py-6 text-center">
+              Unlock Analyst to use the box above. Idea presets on Home stay free to browse.
             </p>
           )}
 
@@ -367,35 +451,248 @@ export default function DeskThread({
             </div>
           )}
 
-          {phase === 'planning' && (
-            <div className="flex items-center gap-2 text-sm text-slate-500">
-              <TypingDots />
-              Drafting the agenda…
-            </div>
-          )}
-
-          {agenda && (phase === 'planned' || phase === 'streaming' || phase === 'done') && (
-            <PlanCard
-              agenda={agenda}
-              confirmable={phase === 'planned' && !blocked}
-              onConfirm={confirm}
-              onEdit={editQuestion}
-            />
-          )}
-
-          {phase === 'streaming' && (
+          {running && (
             <div className="text-sm text-slate-500">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 font-semibold text-slate-700">
                 <TypingDots />
-                {openBriefs.length} / {seatTotal || agenda?.seats.length || 0} isolated briefs — seats cannot peek
+                Running…
+                {phase === 'streaming' && seatTotal > 0
+                  ? ` ${openBriefs.length} / ${seatTotal}`
+                  : ''}
               </div>
-              {modelNote && <p className="text-[11px] text-slate-400 mt-1">{modelNote}</p>}
+              {modelNote ? <p className="text-[11px] text-slate-400 mt-1">{modelNote}</p> : null}
             </div>
           )}
 
-          {openBriefs.map((b) => (
-            <AgentBubble key={b.slug} brief={b} />
-          ))}
+          {specialist && phase === 'done' && (
+            <div className="rounded-2xl border border-[#0052d9]/20 bg-white p-4 md:p-5 animate-fade-in">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <div className="text-xs font-bold tracking-widest text-[#0052d9] uppercase">
+                    SPECIALIST WORK PRODUCT{specialist.ticker ? ` · ${specialist.ticker}` : ''}
+                  </div>
+                  <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
+                    {specialist.label}
+                  </h3>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs"
+                    disabled={busy}
+                    onClick={() =>
+                      void proposeFrom(
+                        `${specialist.labelEn}${specialist.ticker ? ` for ${specialist.ticker}` : ''}: challenge and stress-test this draft.\n\n${specialist.content.slice(0, 1400)}`,
+                        { forceMasters: true, explicitTask: '' }
+                      )
+                    }
+                  >
+                    Stress-test with masters
+                  </button>
+                  <button type="button" onClick={editQuestion} className="btn-secondary text-xs">
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
+                    Edit
+                  </button>
+                </div>
+              </div>
+              <pre className="workspace-agent-result-body">{specialist.content}</pre>
+              <p className="mt-3 text-[11px] text-slate-400">
+                {specialist.disclaimer} · {specialist.model}
+              </p>
+            </div>
+          )}
+
+          {/* Chat panel — 3 masters as conversation, not a stacked report pile */}
+          {effectivePanel === 'chat' && (
+            <>
+              {openBriefs.map((b) => (
+                <AgentBubble key={b.slug} brief={b} />
+              ))}
+              {assembly && !hideRemainder && phase === 'done' && (
+                <div className="rounded-2xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-sm text-slate-700 leading-relaxed">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    Desk takeaway
+                  </div>
+                  {assembly.executiveSummary || assembly.clerkNote}
+                  {assembly.underwriteFrame ? (
+                    <p className="mt-2 text-xs font-semibold text-[#0052d9]">
+                      Frame:{' '}
+                      {assembly.underwriteFrame === 'worth_further_homework'
+                        ? 'Worth further homework'
+                        : assembly.underwriteFrame === 'pass_for_now'
+                          ? 'Pass for now'
+                          : assembly.underwriteFrame === 'insufficient_facts'
+                            ? 'Insufficient facts'
+                            : 'Split — your judgment'}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* Report panel — clerk memo first; seat notes behind a toggle */}
+          {effectivePanel === 'report' && (
+            <>
+              {agenda && phase === 'done' && (
+                <PlanCard
+                  agenda={agenda}
+                  onEdit={editQuestion}
+                  compact
+                  canExpand={organicRun && agenda.deferredCount > 0}
+                  onExpand={() => void proposeFrom(question, { organic: false, forceMasters: true })}
+                />
+              )}
+
+              {assembly && !hideRemainder && (
+                <div className="rounded-2xl border border-[#0052d9]/20 bg-white p-4 md:p-5 animate-fade-in">
+                  <div className="text-xs font-bold tracking-widest text-[#0052d9] mb-2">
+                    RESEARCH REPORT
+                  </div>
+                  {modelNote && <p className="text-[11px] text-slate-400 mb-2">{modelNote}</p>}
+                  <h3 className="text-base font-extrabold text-slate-900 mb-3">
+                    {ticker ? `${ticker} · committee memo` : 'Committee memo'}
+                  </h3>
+                  {assembly.executiveSummary && (
+                    <div className="rounded-xl border border-[#0052d9]/15 bg-blue-50/40 p-4 mb-4">
+                      <p className="text-xs font-bold tracking-widest text-[#0052d9] mb-2">
+                        EXECUTIVE SUMMARY
+                      </p>
+                      <p className="text-sm text-slate-800 leading-relaxed">
+                        {assembly.executiveSummary}
+                      </p>
+                      {assembly.underwriteFrame && (
+                        <p className="mt-3 text-sm font-bold text-slate-900">
+                          Underwrite frame:{' '}
+                          <span className="text-[#0052d9]">
+                            {assembly.underwriteFrame === 'worth_further_homework'
+                              ? 'Worth further homework'
+                              : assembly.underwriteFrame === 'pass_for_now'
+                                ? 'Pass for now'
+                                : assembly.underwriteFrame === 'insufficient_facts'
+                                  ? 'Insufficient facts'
+                                  : 'Split — your judgment required'}
+                          </span>
+                        </p>
+                      )}
+                      {assembly.decisionHelp && (
+                        <p className="text-sm text-slate-700 mt-2 leading-relaxed">
+                          {assembly.decisionHelp}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {assembly.dataHighlights && assembly.dataHighlights.length > 0 && (
+                    <div className="mb-4">
+                      <p className="text-xs font-semibold text-slate-500 mb-1">Data on the page</p>
+                      <ul className="text-sm text-slate-700 space-y-1 list-disc pl-4">
+                        {assembly.dataHighlights.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <div className="grid md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500 mb-1">Agreements</p>
+                      <ul className="text-sm text-slate-700 space-y-1">
+                        {assembly.agreements.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-500 mb-1">Splits that stay</p>
+                      <ul className="text-sm text-slate-700 space-y-1">
+                        {assembly.splits.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                  {assembly.openQuestions && assembly.openQuestions.length > 0 && (
+                    <div className="mb-4">
+                      <p className="text-xs font-semibold text-slate-500 mb-1">
+                        Open questions for your workbook
+                      </p>
+                      <ul className="text-sm text-slate-700 space-y-1 list-disc pl-4">
+                        {assembly.openQuestions.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="text-xs text-slate-500 mb-4">{assembly.clerkNote}</p>
+                  {!hideRemainder && assembly.valuation && <DataWorkbook assembly={assembly} />}
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    <ReportDownloadButton
+                      plan={plan}
+                      question={question}
+                      ticker={ticker}
+                      briefs={briefs}
+                      assembly={assembly}
+                    />
+                    {ticker && assembly.domain === 'crypto' && (
+                      <Link
+                        href={`/crypto/${ticker.toLowerCase()}?plan=${plan}`}
+                        className="btn-secondary text-sm"
+                      >
+                        Open crypto report
+                      </Link>
+                    )}
+                    {ticker &&
+                      assembly.domain !== 'crypto' &&
+                      !['BOARD', 'CRYPTO', 'EM'].includes(ticker.toUpperCase()) && (
+                        <Link
+                          href={`/stocks/${ticker.toLowerCase()}?plan=${plan}`}
+                          className="btn-secondary text-sm"
+                        >
+                          Open full pipeline report
+                        </Link>
+                      )}
+                  </div>
+                  {openBriefs.length > 0 && (
+                    <div className="border-t border-slate-100 pt-3">
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-[#0052d9] hover:underline"
+                        onClick={() => setNotesOpen((v) => !v)}
+                      >
+                        {notesOpen
+                          ? 'Hide seat notes'
+                          : `Show seat notes (${openBriefs.length})`}
+                      </button>
+                      {notesOpen ? (
+                        <div className="mt-3 space-y-3">
+                          {briefs.length >= 2 && <SeatContrastPanel briefs={briefs} />}
+                          {openBriefs.map((b) => (
+                            <AgentBubble key={b.slug} brief={b} />
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* While streaming a report, show a compact progress strip — not a pile */}
+              {running && effectivePanel === 'report' && openBriefs.length > 0 && (
+                <div className="rounded-xl border border-slate-100 bg-white px-3 py-2 flex flex-wrap gap-1.5">
+                  {openBriefs.map((b) => {
+                    const m = getMasterBySlug(b.slug);
+                    return m ? (
+                      <span key={b.slug} title={b.nameEn} className="inline-flex">
+                        <MasterAvatar master={m} size="xxs" />
+                      </span>
+                    ) : null;
+                  })}
+                  <span className="text-[11px] text-slate-400 self-center ml-1">
+                    Writing memo…
+                  </span>
+                </div>
+              )}
+            </>
+          )}
 
           {hideRemainder && (lockedBriefs.length > 0 || assembly || phase === 'streaming' || phase === 'done') && (
             <div className="relative overflow-hidden rounded-2xl border border-dashed border-slate-200">
@@ -410,123 +707,13 @@ export default function DeskThread({
               </div>
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/55 px-4 text-center">
                 <Lock className="h-5 w-5 text-[#0052d9] mb-2" strokeWidth={2} />
-                <p className="text-sm font-bold text-slate-900">Remaining briefs, clerk stack, and download</p>
+                <p className="text-sm font-bold text-slate-900">
+                  Remaining notes and download
+                </p>
                 <p className="text-xs text-slate-500 mt-1">Unlock Analyst to read the rest of this run.</p>
                 <button type="button" onClick={() => setPaywallOpen(true)} className="btn-primary text-sm mt-3">
                   Unlock the rest
                 </button>
-              </div>
-            </div>
-          )}
-
-          {assembly && !hideRemainder && (
-            <div className="rounded-2xl border border-[#0052d9]/20 bg-white p-4 md:p-5 animate-fade-in">
-              <div className="text-xs font-bold tracking-widest text-[#0052d9] mb-2">CLERK ASSEMBLY</div>
-              {modelNote && <p className="text-[11px] text-slate-400 mb-2">{modelNote}</p>}
-              <h3 className="text-base font-extrabold text-slate-900 mb-3">
-                Stacked. Not averaged. Not a buy rating.
-              </h3>
-              {assembly.executiveSummary && (
-                <div className="rounded-xl border border-[#0052d9]/15 bg-blue-50/40 p-4 mb-4">
-                  <p className="text-xs font-bold tracking-widest text-[#0052d9] mb-2">EXECUTIVE SUMMARY</p>
-                  <p className="text-sm text-slate-800 leading-relaxed">{assembly.executiveSummary}</p>
-                  {assembly.underwriteFrame && (
-                    <p className="mt-3 text-sm font-bold text-slate-900">
-                      Underwrite frame:{' '}
-                      <span className="text-[#0052d9]">
-                        {assembly.underwriteFrame === 'worth_further_homework'
-                          ? 'Worth further homework'
-                          : assembly.underwriteFrame === 'pass_for_now'
-                            ? 'Pass for now'
-                            : assembly.underwriteFrame === 'insufficient_facts'
-                              ? 'Insufficient facts'
-                              : 'Split — your judgment required'}
-                      </span>
-                    </p>
-                  )}
-                  {assembly.decisionHelp && (
-                    <p className="text-sm text-slate-700 mt-2 leading-relaxed">{assembly.decisionHelp}</p>
-                  )}
-                  {assembly.clerkEngine && assembly.clerkEngine !== 'template' && (
-                    <p className="text-[10px] text-slate-400 mt-2">
-                      Clerk: {assembly.clerkEngine} · research simulation, not advice, not a buy button
-                    </p>
-                  )}
-                </div>
-              )}
-              {assembly.dataHighlights && assembly.dataHighlights.length > 0 && (
-                <div className="mb-4">
-                  <p className="text-xs font-semibold text-slate-500 mb-1">Data the desk cited</p>
-                  <ul className="text-sm text-slate-700 space-y-1 list-disc pl-4">
-                    {assembly.dataHighlights.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2 mb-4">
-                {(Object.keys(assembly.counts) as BriefStance[]).map((k) => (
-                  <span key={k} className="rounded-lg bg-slate-50 border border-slate-100 px-3 py-1.5 text-xs">
-                    <span className="capitalize text-slate-500">{k}</span>{' '}
-                    <span className="font-bold text-slate-900">{assembly.counts[k]}</span>
-                  </span>
-                ))}
-              </div>
-              <p className="text-xs font-semibold text-slate-500 mb-1">Where they agree</p>
-              <ul className="text-sm text-slate-700 space-y-1 mb-3">
-                {assembly.agreements.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              {briefs.length >= 2 && (
-                <div className="mb-4">
-                  <SeatContrastPanel briefs={briefs} />
-                </div>
-              )}
-              <p className="text-xs font-semibold text-slate-500 mb-1">The split that stays</p>
-              <ul className="text-sm text-slate-700 space-y-1 mb-3">
-                {assembly.splits.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              <p className="text-xs text-slate-500 mb-4">{assembly.clerkNote}</p>
-              {assembly.openQuestions && assembly.openQuestions.length > 0 && (
-                <div className="mb-4">
-                  <p className="text-xs font-semibold text-slate-500 mb-1">Open questions for your workbook</p>
-                  <ul className="text-sm text-slate-700 space-y-1 list-disc pl-4">
-                    {assembly.openQuestions.map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {!hideRemainder && assembly.valuation && <DataWorkbook assembly={assembly} />}
-              <div className="flex flex-wrap gap-2">
-                <ReportDownloadButton
-                  plan={plan}
-                  question={question}
-                  ticker={ticker}
-                  briefs={briefs}
-                  assembly={assembly}
-                />
-                {ticker && assembly.domain === 'crypto' && (
-                  <Link
-                    href={`/crypto/${ticker.toLowerCase()}?plan=${plan}`}
-                    className="btn-secondary text-sm"
-                  >
-                    Open crypto report
-                  </Link>
-                )}
-                {ticker &&
-                  assembly.domain !== 'crypto' &&
-                  !['BOARD', 'CRYPTO', 'EM'].includes(ticker.toUpperCase()) && (
-                  <Link
-                    href={`/stocks/${ticker.toLowerCase()}?plan=${plan}`}
-                    className="btn-secondary text-sm"
-                  >
-                    Open full pipeline report
-                  </Link>
-                )}
               </div>
             </div>
           )}
@@ -545,63 +732,73 @@ export default function DeskThread({
 
 function PlanCard({
   agenda,
-  confirmable,
-  onConfirm,
   onEdit,
+  compact = false,
+  canExpand = false,
+  onExpand,
 }: {
   agenda: DeskPlan;
-  confirmable: boolean;
-  onConfirm: () => void;
   onEdit: () => void;
+  compact?: boolean;
+  canExpand?: boolean;
+  onExpand?: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-[#0052d9]/20 bg-white p-4 md:p-5">
-      <div className="text-xs font-bold tracking-widest text-[#0052d9] mb-2">AGENDA — CONFIRM BEFORE WRITE</div>
+    <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 md:p-5">
+      <div className="text-xs font-bold tracking-widest text-slate-400 mb-2">
+        {compact ? 'MATCHED POD' : 'RUN SUMMARY'}
+      </div>
       <h3 className="text-base font-extrabold text-slate-900">
         {agenda.ticker ? `${agenda.ticker} · ${agenda.intentLabel}` : agenda.intentLabel}
       </h3>
       <p className="text-sm text-slate-500 mt-1">
-        {agenda.planName}: {agenda.seats.length} write in steps 1–3
-        {agenda.deferredCount > 0 ? ` · ${agenda.deferredCount} unlocked seats wait for a ticker` : ''}
+        {agenda.planName}: {agenda.seats.length} matched masters ran
+        {agenda.deferredCount > 0 ? ` · ${agenda.deferredCount} more unlocked ready` : ''}
         {agenda.lockedCount > 0 ? ` · ${agenda.lockedCount} locked empty` : ''}
       </p>
-      <ol className="mt-3 space-y-1.5 text-sm text-slate-700">
-        {agenda.steps.map((step, i) => (
-          <li key={step} className="flex gap-2">
-            <span className="text-xs font-bold text-[#0052d9] mt-0.5">{i + 1}</span>
-            <span>{step}</span>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {agenda.seats.slice(0, 12).map((s) => {
-          const m = getMasterBySlug(s.slug);
-          return (
-            <span
-              key={s.slug}
-              className="inline-flex items-center gap-1 pr-2 pl-0.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-50 border border-slate-100"
-            >
-              {m && <MasterAvatar master={m} size="xxs" />}
-              {s.nameEn}
+      {!compact ? (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {agenda.seats.slice(0, 8).map((s) => {
+            const m = getMasterBySlug(s.slug);
+            return (
+              <span
+                key={s.slug}
+                className="inline-flex items-center gap-1 pr-2 pl-0.5 py-0.5 rounded-full text-[11px] font-medium bg-white border border-slate-100"
+              >
+                {m && <MasterAvatar master={m} size="xxs" />}
+                {s.nameEn}
+              </span>
+            );
+          })}
+          {agenda.seats.length > 8 && (
+            <span className="text-[11px] text-slate-400 self-center">
+              +{agenda.seats.length - 8} more
             </span>
-          );
-        })}
-        {agenda.seats.length > 12 && (
-          <span className="text-[11px] text-slate-400 self-center">+{agenda.seats.length - 12} more</span>
-        )}
-      </div>
-      {confirmable && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={onConfirm} className="btn-primary text-sm">
-            <Check className="h-4 w-4" strokeWidth={2.5} />
-            Start the meeting
-          </button>
-          <button type="button" onClick={onEdit} className="btn-secondary text-sm">
-            <Pencil className="h-4 w-4" strokeWidth={2} />
-            Edit question
-          </button>
+          )}
+        </div>
+      ) : (
+        <div className="mt-2 flex -space-x-1.5">
+          {agenda.seats.slice(0, 8).map((s) => {
+            const m = getMasterBySlug(s.slug);
+            return m ? (
+              <span key={s.slug} className="relative rounded-full ring-2 ring-white" title={s.nameEn}>
+                <MasterAvatar master={m} size="xxs" />
+              </span>
+            ) : null;
+          })}
         </div>
       )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={onEdit} className="btn-secondary text-sm">
+          <Pencil className="h-4 w-4" strokeWidth={2} />
+          Ask again
+        </button>
+        {canExpand && onExpand ? (
+          <button type="button" onClick={onExpand} className="btn-secondary text-sm">
+            Expand to all {agenda.seats.length + agenda.deferredCount} unlocked masters
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -609,44 +806,56 @@ function PlanCard({
 function AgentBubble({ brief }: { brief: IndependentBrief }) {
   const master = getMasterBySlug(brief.slug);
   if (!master) return null;
+  const chatty =
+    brief.sourceLine?.toLowerCase().includes('news chat') ||
+    brief.looksAt?.toLowerCase().includes('headline');
+
   return (
     <div className="flex items-start gap-2.5 animate-fade-in">
       <MasterAvatar master={master} size="xs" />
       <div className="flex-1 min-w-0 rounded-2xl rounded-bl-md bg-white border border-slate-100 p-3.5">
         <div className="flex items-center gap-2 mb-1.5">
           <div className="text-sm font-bold text-slate-900 truncate">{brief.nameEn}</div>
-          <span className="text-[10px] text-slate-400 uppercase tracking-wider">
-            {brief.isolated === false ? 'Handoff' : 'Isolated'}
-          </span>
-          {brief.engine === 'template' && (
-            <span className="text-[10px] text-amber-700 uppercase tracking-wider">Template</span>
-          )}
           {brief.engine && brief.engine !== 'template' && (
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider">
-              {brief.engine === 'deepseek-v4-pro' ? 'V4-Pro' : 'V4-Flash'}
-            </span>
+            <span className="text-[10px] text-slate-400 uppercase tracking-wider">Agents61 AI</span>
           )}
           <span className={`ml-auto badge ${STANCE_STYLE[brief.stance]} capitalize`}>{brief.stance}</span>
         </div>
-        <p className="text-[11px] font-semibold text-slate-400 mb-1">{brief.looksAt}</p>
-        {brief.thesis && (
-          <p className="text-sm font-semibold text-slate-800 leading-relaxed mb-1">{brief.thesis}</p>
+        {chatty ? (
+          <>
+            {brief.thesis ? (
+              <p className="text-sm font-semibold text-slate-800 leading-relaxed mb-2">{brief.thesis}</p>
+            ) : null}
+            <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{brief.finding}</p>
+            {brief.wouldChangeMind ? (
+              <p className="text-[11px] text-slate-500 mt-2">
+                I’d change my mind if: {brief.wouldChangeMind.replace(/^This seat flips if:\s*/i, '')}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <p className="text-[11px] font-semibold text-slate-400 mb-1">{brief.looksAt}</p>
+            {brief.thesis && (
+              <p className="text-sm font-semibold text-slate-800 leading-relaxed mb-1">{brief.thesis}</p>
+            )}
+            {brief.why && <p className="text-xs text-slate-500 mb-2">{brief.why}</p>}
+            <p className="text-sm text-slate-700 leading-relaxed">{brief.finding}</p>
+            {brief.risks && <p className="text-[11px] text-slate-500 mt-2">Risks: {brief.risks}</p>}
+            {brief.referenceNote && (
+              <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">
+                <span className="font-semibold text-slate-600">Referenced upstream: </span>
+                {brief.referenceNote}
+              </p>
+            )}
+            <p className="text-[11px] text-slate-400 mt-2">{brief.sourceLine}</p>
+            {brief.packEvidence && <PackEvidenceBlock evidence={brief.packEvidence} />}
+            <p className="text-[11px] text-slate-500 mt-1">
+              <span className="font-semibold text-slate-600">Would change mind: </span>
+              {brief.wouldChangeMind}
+            </p>
+          </>
         )}
-        {brief.why && <p className="text-xs text-slate-500 mb-2">{brief.why}</p>}
-        <p className="text-sm text-slate-700 leading-relaxed">{brief.finding}</p>
-        {brief.risks && <p className="text-[11px] text-slate-500 mt-2">Risks: {brief.risks}</p>}
-        {brief.referenceNote && (
-          <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">
-            <span className="font-semibold text-slate-600">Referenced upstream: </span>
-            {brief.referenceNote}
-          </p>
-        )}
-        <p className="text-[11px] text-slate-400 mt-2">{brief.sourceLine}</p>
-        {brief.packEvidence && <PackEvidenceBlock evidence={brief.packEvidence} />}
-        <p className="text-[11px] text-slate-500 mt-1">
-          <span className="font-semibold text-slate-600">Would change mind: </span>
-          {brief.wouldChangeMind}
-        </p>
       </div>
     </div>
   );
