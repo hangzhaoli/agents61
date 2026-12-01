@@ -424,11 +424,17 @@ export default function WorkspaceHome({
           </Link>
         </p>
         <h1 className="workspace-home-title">
-          Anthropic · NVIDIA · OpenAI — as questions
+          What do you want to ask or solve today? We&apos;ll put the right master on it.
         </h1>
         <p className="mt-3 text-sm md:text-base text-slate-700 max-w-lg mx-auto leading-relaxed">
-          News becomes a prompt. Tap one — 61 investing masters answer in plain language. Not a
-          price tip.
+          Tell us the need — agents pick the right masters to answer, research, or get it done.
+        </p>
+        <p className="mt-2 text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+          From quick answers to deep research to hands-on tasks — whatever the job takes.
+        </p>
+        <p className="mt-2 text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+          61 of history&apos;s sharpest investing minds, alive in AI — built to help you make more
+          money in the financial markets.
         </p>
 
         <div className="workspace-home-ask-stage">
