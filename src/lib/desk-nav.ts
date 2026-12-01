@@ -1,6 +1,6 @@
 /**
  * Desk destinations that used to live in a second left column.
- * Clerk stays on the account cluster — it is the same /dashboard default.
+ * Default landing is Ask the committee (analyze). Clerk stays on the account cluster.
  */
 
 export type WorkspaceEntry =
@@ -45,5 +45,6 @@ export function parseWorkspaceEntry(raw: string | null): WorkspaceEntry {
   ) {
     return raw;
   }
-  return 'clerk';
+  // Agent-platform default: Ask the committee (not Clerk / marketing home).
+  return 'analyze';
 }

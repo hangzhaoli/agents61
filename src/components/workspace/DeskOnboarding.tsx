@@ -1,0 +1,185 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  INTENT_OPTIONS,
+  SOURCE_OPTIONS,
+  emptyOnboarding,
+  needsOnboarding,
+  readOnboarding,
+  writeOnboarding,
+  type DeskOnboardingState,
+  type OnboardingIntent,
+  type OnboardingSource,
+} from '@/lib/desk-onboarding';
+
+type Step = 'letter' | 'source' | 'intent';
+
+/**
+ * First-run: short letter → where did you hear us → what do you want → route.
+ * Skips after completedAt; ?onboarding=1 forces replay.
+ */
+export default function DeskOnboarding() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const force = params.get('onboarding') === '1';
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<Step>('letter');
+  const [state, setState] = useState<DeskOnboardingState>(emptyOnboarding);
+
+  useEffect(() => {
+    if (force || needsOnboarding()) {
+      setState(readOnboarding());
+      setOpen(true);
+      setStep('letter');
+    }
+  }, [force]);
+
+  function persist(next: DeskOnboardingState) {
+    setState(next);
+    writeOnboarding(next);
+  }
+
+  function finish(intent: OnboardingIntent) {
+    const opt = INTENT_OPTIONS.find((o) => o.id === intent);
+    const next: DeskOnboardingState = {
+      ...state,
+      letterSeen: true,
+      intent,
+      completedAt: new Date().toISOString(),
+    };
+    persist(next);
+    setOpen(false);
+    if (opt?.href) {
+      router.push(opt.href);
+    }
+  }
+
+  function skipAll() {
+    persist({
+      ...state,
+      letterSeen: true,
+      completedAt: new Date().toISOString(),
+    });
+    setOpen(false);
+  }
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="desk-onboarding-title"
+    >
+      <button
+        type="button"
+        className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]"
+        aria-label="Close welcome"
+        onClick={skipAll}
+      />
+      <div className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#faf8f5] shadow-2xl border border-slate-200/80">
+        {step === 'letter' ? (
+          <div className="px-7 pt-8 pb-7 sm:px-10 sm:pt-10 sm:pb-9">
+            <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-slate-400 mb-6">
+              Agents61 · a note for you
+            </p>
+            <article
+              id="desk-onboarding-title"
+              className="desk-welcome-letter text-[15px] leading-[1.75] text-slate-700"
+              style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+            >
+              <p className="mb-4">Welcome.</p>
+              <p className="mb-4">
+                Sixty-one investing masters sit on this desk — not one chatbot wearing many hats.
+                Ask a question. They dig the logic. You keep the judgment.
+              </p>
+              <p className="mb-4">
+                There is no buy button here. Homework first. Capital stays at your broker.
+              </p>
+              <p className="text-slate-500 italic">— The Agents61 desk</p>
+            </article>
+            <div className="mt-8 flex flex-col sm:flex-row gap-2 sm:justify-end">
+              <button
+                type="button"
+                onClick={skipAll}
+                className="text-sm font-medium text-slate-500 hover:text-slate-800 px-3 py-2.5"
+              >
+                Skip for now
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  persist({ ...state, letterSeen: true });
+                  setStep('source');
+                }}
+                className="text-sm font-semibold text-white bg-[#0052d9] hover:bg-[#0041ad] rounded-lg px-5 py-2.5"
+              >
+                Continue
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {step === 'source' ? (
+          <div className="px-6 pt-7 pb-6 sm:px-8">
+            <h2 id="desk-onboarding-title" className="text-lg font-bold text-slate-900">
+              How did you find us?
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-500">One tap — helps us improve the desk.</p>
+            <div className="mt-5 grid gap-2">
+              {SOURCE_OPTIONS.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => {
+                    persist({ ...state, source: s.id as OnboardingSource, letterSeen: true });
+                    setStep('intent');
+                  }}
+                  className="text-left text-sm font-medium text-slate-800 px-4 py-3 rounded-xl border border-slate-200 bg-white hover:border-[#0052d9]/50 hover:bg-[#0052d9]/[0.03] transition-colors"
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setStep('intent')}
+              className="mt-4 text-sm text-slate-500 hover:text-slate-800"
+            >
+              Prefer not to say →
+            </button>
+          </div>
+        ) : null}
+
+        {step === 'intent' ? (
+          <div className="px-6 pt-7 pb-6 sm:px-8">
+            <h2 id="desk-onboarding-title" className="text-lg font-bold text-slate-900">
+              What do you want first?
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-500">
+              We open the matching module — you can change later anytime.
+            </p>
+            <div className="mt-5 grid gap-2">
+              {INTENT_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => finish(opt.id)}
+                  className="text-left px-4 py-3 rounded-xl border border-slate-200 bg-white hover:border-[#0052d9]/50 hover:bg-[#0052d9]/[0.03] transition-colors"
+                >
+                  <span className="block text-sm font-semibold text-slate-900">{opt.label}</span>
+                  <span className="block text-xs text-slate-500 mt-0.5 leading-relaxed">
+                    {opt.blurb}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

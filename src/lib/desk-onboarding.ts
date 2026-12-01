@@ -49,32 +49,32 @@ export const INTENT_OPTIONS: {
     id: 'stock-report',
     label: 'A stock research report',
     blurb: 'Matched master pod on one ticker — notes stacked + kill-conditions.',
-    href: '/dashboard?ask=Research%20AAPL%20%E2%80%94%20what%20would%20falsify%20it%20in%2090%20days%3F',
+    href: '/dashboard?entry=analyze&q=Research%20AAPL%20%E2%80%94%20what%20would%20falsify%20it%20in%2090%20days%3F',
     seedAsk: 'Research AAPL — what would falsify it in 90 days?',
   },
   {
     id: 'financial-analysis',
     label: 'Financial analysis',
     blurb: 'Comparable multiples, margins, and peer dispersion — not a buy rating.',
-    href: '/dashboard?task=comps',
+    href: '/dashboard?entry=analyze&task=comps',
   },
   {
     id: 'price-estimate',
     label: 'Valuation / price framing',
     blurb: 'DCF skeleton, WACC sensitivity, and kill-conditions — never a target tip.',
-    href: '/dashboard?task=dcf',
+    href: '/dashboard?entry=analyze&task=dcf',
   },
   {
     id: 'news-opportunity',
     label: 'Hunt news opportunities',
-    blurb: 'Tap a headline → 3 masters answer in plain language.',
-    href: '/dashboard?tab=news',
+    blurb: 'Open the opportunity board — trend · cycle · dual track.',
+    href: '/dashboard?entry=discover',
   },
   {
     id: 'mandate-rules',
     label: 'Write how I invest',
-    blurb: 'Mandate constitution before size — max %, cash floor, forbidden list.',
-    href: '/dashboard?entry=mandate',
+    blurb: 'Start with Clerk to coordinate seats and stack a filing brief.',
+    href: '/dashboard?entry=clerk',
   },
   {
     id: 'paper-rehearse',
@@ -84,9 +84,9 @@ export const INTENT_OPTIONS: {
   },
   {
     id: 'explore',
-    label: 'Just explore the home hub',
-    blurb: 'Start on Home — preview modules and ask any question.',
-    href: '/dashboard',
+    label: 'Ask the committee',
+    blurb: 'Open the agent desk — question → organic master pod.',
+    href: '/dashboard?entry=analyze',
   },
 ];
 

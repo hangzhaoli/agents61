@@ -4,8 +4,8 @@ import { getCryptoSnapshot } from '@/lib/data/crypto';
 import { getPrivateFacts } from '@/lib/data/private-facts';
 import { getPrivateCompany } from '@/lib/private-universe';
 import { buildDeskPlan } from '@/lib/desk-plan';
-import { entitlementFromJar, TRIAL_COOKIE, TRIAL_COOKIE_SET, TRIAL_FORBIDDEN } from '@/lib/desk-trial';
-import { getMasterBySlug, type Master } from '@/lib/masters';
+import { burnTrialIfNeeded, consumeReportQuota, resolveDeskAccess } from '@/lib/billing/desk-access';
+import { getMasterBySlug, GROUP_ORDER, type Master, type PipelineGroup } from '@/lib/masters';
 import {
   assembleBriefs,
   attachHandoff,
@@ -14,12 +14,20 @@ import {
   type IndependentBrief,
 } from '@/lib/research';
 import { parseDeskMode } from '@/lib/desk-mode';
-import { deskModelBanner } from '@/lib/llm/deepseek';
+import { deskModelBanner, deepseekChat, hasDeepseekKey } from '@/lib/llm/deepseek';
 import { concurrencyForPlan } from '@/lib/llm/write-brief';
 import { enrichAssemblyWithClerk } from '@/lib/llm/write-clerk';
 import { getNewsDigest, hasTavilyKey } from '@/lib/llm/news-scan';
 import { mapPool } from '@/lib/llm/pool';
 import { runResearchPrep } from '@/lib/desk/research-pipeline';
+import { isNewsChatMessage } from '@/lib/desk-news-chat';
+import {
+  formatFactsBlock,
+  parseAgentTaskId,
+  tickerForTask,
+  type AgentTask,
+} from '@/lib/agent-tasks';
+import { detectSpecialistTask } from '@/lib/desk-harness';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -36,31 +44,76 @@ function handoffDigest(upstream: IndependentBrief[]): string {
     .join('\n');
 }
 
+function parseGroups(raw: unknown): PipelineGroup[] | null {
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const allow = new Set(GROUP_ORDER);
+  const out = raw.filter((g): g is PipelineGroup => typeof g === 'string' && allow.has(g as PipelineGroup));
+  return out.length ? out : null;
+}
+
 export async function POST(request: Request) {
-  let body: { message?: string; plan?: string; mode?: string } = {};
+  let body: {
+    message?: string;
+    plan?: string;
+    mode?: string;
+    groups?: string[];
+    seatCap?: number;
+    replyStyle?: 'research' | 'news-chat';
+    organic?: boolean;
+    task?: string;
+    forceMasters?: boolean;
+  } = {};
   try {
-    body = (await request.json()) as { message?: string; plan?: string; mode?: string };
+    body = (await request.json()) as {
+      message?: string;
+      plan?: string;
+      mode?: string;
+      groups?: string[];
+      seatCap?: number;
+      replyStyle?: 'research' | 'news-chat';
+      organic?: boolean;
+      task?: string;
+      forceMasters?: boolean;
+    };
   } catch {
     return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
   const message = (body.message ?? '').trim();
-  if (!message || message.length > 2000) {
-    return Response.json({ error: 'Ask the desk in 1–2000 characters.' }, { status: 400 });
+  if (!message || message.length > 12000) {
+    return Response.json({ error: 'Ask the desk in 1–12000 characters (incl. attachments).' }, { status: 400 });
   }
 
   const jar = await cookies();
-  const ent = entitlementFromJar((name) => jar.get(name)?.value);
+  const ent = await resolveDeskAccess(jar);
   if (!ent.canGenerate) {
-    return Response.json(TRIAL_FORBIDDEN, { status: 403 });
+    return Response.json(ent.forbid ?? { error: 'Desk locked.', code: 'forbidden' }, { status: 403 });
   }
 
   const plan = ent.skipPaywall ? ent.runPlan : 'analyst';
-  if (!ent.skipPaywall) {
-    jar.set(TRIAL_COOKIE, TRIAL_COOKIE_SET.value, TRIAL_COOKIE_SET.options);
+  burnTrialIfNeeded(jar, ent);
+  if (ent.skipPaywall) consumeReportQuota(jar, ent);
+
+  const newsChat = body.replyStyle === 'news-chat' || isNewsChatMessage(message);
+  const explicitTask = parseAgentTaskId(body.task);
+  const detectedTask =
+    !newsChat && !body.forceMasters && !body.groups?.length
+      ? detectSpecialistTask(message, explicitTask)
+      : null;
+
+  if (detectedTask) {
+    return streamSpecialistTask(detectedTask, message, plan);
   }
 
-  const desk = buildDeskPlan(message, plan);
+  const seatCap =
+    typeof body.seatCap === 'number' && body.seatCap > 0 ? Math.min(61, Math.floor(body.seatCap)) : null;
+  const organic = body.organic !== false;
+  const desk = buildDeskPlan(message, plan, {
+    groups: parseGroups(body.groups),
+    seatCap: seatCap ?? (newsChat ? 3 : null),
+    organic,
+    newsChat,
+  });
   const mode = parseDeskMode(body.mode);
   const seats = desk.seats
     .map((s) => getMasterBySlug(s.slug))
@@ -72,8 +125,8 @@ export async function POST(request: Request) {
     kind === 'private' && desk.ticker ? getPrivateCompany(desk.ticker.toLowerCase())?.slug ?? desk.ticker.toLowerCase() : null;
   const privateSnap = privateSlug ? getPrivateFacts(privateSlug) : null;
   const facts =
-    kind === 'private'
-      ? emptyFundamentals(privateSlug ?? 'PRIVATE')
+    newsChat || kind === 'private'
+      ? emptyFundamentals(privateSlug ?? (newsChat ? 'NEWS' : 'PRIVATE'))
       : board || kind === 'crypto'
         ? emptyFundamentals(desk.ticker ?? (kind === 'crypto' ? 'CRYPTO' : kind === 'emerging' ? 'EM' : 'BOARD'))
         : await getFundamentals(desk.ticker as string);
@@ -81,19 +134,24 @@ export async function POST(request: Request) {
     facts.entityName = privateSnap.name;
     facts.ratiosNote = privateSnap.disclaimer;
   }
-  const cryptoSnap = kind === 'crypto' && desk.ticker ? await getCryptoSnapshot(desk.ticker) : null;
-  const subject =
-    desk.ticker ??
-    (kind === 'crypto' ? 'CRYPTO' : kind === 'emerging' ? 'EM' : kind === 'private' ? 'PRIVATE' : 'BOARD');
-  // Shared news layer: one scan per report, every seat + the clerk read it.
-  // Free Tavily tier (1,000 searches/mo) + ~$0.002 Flash digest, cached 12h per subject.
+  if (newsChat) {
+    facts.entityName = 'Headline chat';
+    facts.ratiosNote = 'News chat — no single-stock FACTS file.';
+  }
+  const cryptoSnap =
+    !newsChat && kind === 'crypto' && desk.ticker ? await getCryptoSnapshot(desk.ticker) : null;
+  const subject = newsChat
+    ? 'NEWS'
+    : desk.ticker ??
+      (kind === 'crypto' ? 'CRYPTO' : kind === 'emerging' ? 'EM' : kind === 'private' ? 'PRIVATE' : 'BOARD');
+  // Shared news layer: one scan per report — skip for headline chat (already is the news).
   const news =
-    hasTavilyKey() && desk.ticker
+    !newsChat && hasTavilyKey() && desk.ticker
       ? await getNewsDigest(desk.ticker, facts.entityName ?? privateSnap?.name ?? null)
       : null;
-  // Pre-persona prep (fundamentals / sentiment / valuation) — shared CONTEXT only.
+  // Pre-persona prep — skip for news chat (would drag masters into empty ratio templates).
   const researchPrep =
-    kind === 'ticker' && desk.ticker
+    !newsChat && kind === 'ticker' && desk.ticker
       ? runResearchPrep({ fundamentals: facts, news })
       : null;
   const banner = deskModelBanner();
@@ -109,13 +167,18 @@ export async function POST(request: Request) {
             ticker: desk.ticker,
             question: message,
             intent: desk.intent,
+            intentLabel: desk.intentLabel,
             domain: kind,
             mode,
             seatCount: seats.length,
+            deferredCount: desk.deferredCount,
+            lockedCount: desk.lockedCount,
+            agenda: desk,
             filingError: facts.error,
             liveModel: banner.live,
             modelNote: banner.modelNote,
             newsLive: Boolean(news),
+            replyStyle: newsChat ? 'news-chat' : 'research',
           })
         );
 
@@ -129,18 +192,19 @@ export async function POST(request: Request) {
             crypto: cryptoSnap,
             privateFacts: privateSnap,
             plan,
-            handoffNotes: mode === 'handoff' ? handoffDigest(upstream) : undefined,
+            handoffNotes: mode === 'handoff' && !newsChat ? handoffDigest(upstream) : undefined,
             news,
             researchPrepBlock: researchPrep?.contextBlock,
+            replyStyle: newsChat ? 'news-chat' : 'research',
           });
-          if (mode === 'handoff') {
+          if (mode === 'handoff' && !newsChat) {
             brief = attachHandoff(brief, upstream);
           }
           briefs.push(brief);
           controller.enqueue(sse('brief', brief));
         };
 
-        if (mode === 'handoff') {
+        if (mode === 'handoff' && !newsChat) {
           const ranks = [...new Set(seats.map((s) => groupRank(s.group)))].sort((a, b) => a - b);
           for (const rank of ranks) {
             const batch = seats.filter((s) => groupRank(s.group) === rank);
@@ -158,8 +222,18 @@ export async function POST(request: Request) {
           domain: kind,
           mode,
         });
-        if (banner.live) {
+        // News chat: keep a light takeaway from assembly only — skip heavy research clerk.
+        if (banner.live && !newsChat) {
           assembly = await enrichAssemblyWithClerk(assembly, briefs, facts, news);
+        } else if (newsChat) {
+          assembly = {
+            ...assembly,
+            executiveSummary: briefs
+              .map((b) => `${b.nameEn}: ${b.thesis || b.finding.slice(0, 160)}`)
+              .join(' · '),
+            clerkNote: 'News chat takeaway — plain opinions, not a filing memo.',
+            underwriteFrame: 'worth_further_homework',
+          };
         }
         controller.enqueue(sse('clerk', assembly));
         controller.enqueue(sse('done', { seatCount: briefs.length, liveModel: banner.live }));
@@ -178,6 +252,122 @@ export async function POST(request: Request) {
         'Cache-Control': 'no-cache, no-transform',
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no',
+    },
+  });
+}
+
+function streamSpecialistTask(task: AgentTask, rawMessage: string, plan: string): Response {
+  const banner = deskModelBanner();
+  const message = rawMessage.slice(0, 4000) || task.defaultPrompt;
+  const ticker = tickerForTask(task, message);
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      try {
+        controller.enqueue(
+          sse('start', {
+            plan,
+            ticker,
+            question: message,
+            intent: 'general',
+            intentLabel: task.label,
+            domain: 'ticker',
+            mode: 'isolated',
+            seatCount: 1,
+            liveModel: banner.live,
+            modelNote: banner.modelNote,
+            replyStyle: 'specialist',
+            task: task.id,
+            taskLabel: task.label,
+          })
+        );
+
+        let factsBlock = '';
+        if (task.needsFundamentals && ticker) {
+          try {
+            const facts = await getFundamentals(ticker);
+            factsBlock = formatFactsBlock(facts);
+          } catch {
+            factsBlock = `FACTS: could not load desk fundamentals for ${ticker}. Do not invent GAAP numbers.`;
+          }
+        }
+
+        const userContent = [
+          `TASK: ${task.label}`,
+          ticker ? `PRIMARY_TICKER: ${ticker}` : null,
+          factsBlock || null,
+          `USER_BRIEF:\n${message}`,
+          'Deliver the full agent work product now. Research simulation only.',
+        ]
+          .filter(Boolean)
+          .join('\n\n');
+
+        let content: string;
+        let modelLabel = 'Agents61 AI';
+        let disclaimer =
+          'Agents61 specialist deliverable · Agents61 AI. Research simulation. Not investment advice. No order routing.';
+
+        if (!hasDeepseekKey()) {
+          modelLabel = 'Agents61 AI · template';
+          disclaimer =
+            'Live Agents61 AI is not configured. Methodology template only. Not investment advice.';
+          content = [
+            `## ${task.labelEn}`,
+            ticker ? `Subject: **${ticker}**` : null,
+            '',
+            '_Live Agents61 AI is off on this server — methodology outline only._',
+            '',
+            '1. Restate the job and constraints from the brief.',
+            '2. Separate filing/quote-backed facts from assumptions.',
+            '3. Deliver the table / skeleton / checklist the task implies.',
+            '4. List falsifiers and open questions — never a buy tip.',
+            '',
+            `Brief: ${message.slice(0, 400)}`,
+          ]
+            .filter((line) => line != null)
+            .join('\n');
+        } else {
+          const live = await deepseekChat({
+            lane: 'debate',
+            thinking: false,
+            timeoutMs: 75000,
+            maxTokens: 2800,
+            temperature: 0.3,
+            messages: [
+              { role: 'system', content: task.system },
+              { role: 'user', content: userContent },
+            ],
+          });
+          content = live.content;
+        }
+
+        controller.enqueue(
+          sse('specialist', {
+            task: task.id,
+            label: task.label,
+            labelEn: task.labelEn,
+            ticker,
+            model: modelLabel,
+            content,
+            disclaimer,
+          })
+        );
+        controller.enqueue(sse('done', { seatCount: 1, liveModel: banner.live }));
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Specialist task failed';
+        controller.enqueue(sse('error', { error: msg }));
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
     },
   });
 }

@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { cookies } from 'next/headers';
 import Navbar from '@/components/layout/Navbar';
 import DeskAppShell from '@/components/workspace/DeskAppShell';
+import DeskOnboarding from '@/components/workspace/DeskOnboarding';
 import FlashOfferGate from '@/components/workspace/FlashOfferGate';
 import { EMAIL_COOKIE, PLAN_COOKIE } from '@/lib/demo-session';
 import { syncUserEmail } from '@/lib/sync/session';
@@ -24,6 +25,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </Suspense>
         <div className="desk-app-main">{children}</div>
       </div>
+      <Suspense fallback={null}>
+        <DeskOnboarding />
+      </Suspense>
       <FlashOfferGate eligible={flashEligible} />
     </>
   );
