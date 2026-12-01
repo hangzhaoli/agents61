@@ -424,11 +424,11 @@ export default function WorkspaceHome({
           </Link>
         </p>
         <h1 className="workspace-home-title">
-          61 investing masters — a question for what you came to do
+          Anthropic · NVIDIA · OpenAI — as questions
         </h1>
         <p className="mt-3 text-sm md:text-base text-slate-700 max-w-lg mx-auto leading-relaxed">
-          A stock report, a financial read, a valuation, or a news question. Masters answer. Never a
-          buy button.
+          News becomes a prompt. Tap one — 61 investing masters answer in plain language. Not a
+          price tip.
         </p>
 
         <div className="workspace-home-ask-stage">
