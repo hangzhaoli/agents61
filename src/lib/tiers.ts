@@ -123,9 +123,9 @@ export const PLANS: Record<
     features: [
       '16 isolated prompts + 1 assembly',
       'Trend, cycle, dual-track, debate, timing, Thorp sizing',
-      '20 reports / month',
-      '3 stock monitoring alerts',
-      'Full weekly newsletter',
+      '20 reports / month (metered)',
+      '3 watchlist slots',
+      'Mandate · Always-on Scan · Paper $100k',
     ],
   },
   associate: {
@@ -143,8 +143,8 @@ export const PLANS: Record<
     features: [
       '29 seats (working 16 + 13 red-team, cycle, and timing extras)',
       'Icahn, Loeb, Singer, Druckenmiller, Soros, and more — still isolated first',
-      '30 reports / month',
-      '6 stock monitoring alerts',
+      '30 reports / month (metered)',
+      '6 watchlist slots',
       'Exit desk stays dark. This is not a 61-seat run',
     ],
   },
@@ -163,8 +163,8 @@ export const PLANS: Record<
     features: [
       '48 seats (working 16 + 32 specialists)',
       'Expanded red team, cycle, tape, and growth/value extras',
-      '40 reports / month',
-      '10 stock monitoring alerts',
+      '40 reports / month (metered)',
+      '10 watchlist slots',
       'Exit desk and remaining quant stay dark',
     ],
   },
@@ -183,9 +183,9 @@ export const PLANS: Record<
     features: [
       'All 61 unlocked — still isolated first, never a 61-way chat',
       'Exit desk + full quant seven',
-      '60 reports / month · standard queue',
-      '20 stock monitoring alerts',
-      'Light API access (10K calls / month)',
+      '60 reports / month (metered) · standard concurrency',
+      '20 watchlist slots',
+      'MCP research endpoint (/mcp) — not brokerage routing',
     ],
   },
   partners: {
@@ -195,17 +195,17 @@ export const PLANS: Record<
     price: '$349',
     period: '/month',
     yearly: '$2,990/year (save 29%)',
-    tagline: 'Same 61 seats. High volume, priority queue, API — priced for real agent cost.',
-    computeNote: '61 isolated prompts + 1 assembly pass · priority routing',
+    tagline: 'Same 61 seats. High volume, higher concurrency — priced for real agent cost.',
+    computeNote: '61 isolated prompts + 1 assembly pass · higher concurrency',
     reports: '200/month',
     style: 'Full 61 · high compute',
     marketing: true,
     features: [
       'Same 61 seats as Committee — more runs, not more voices in a chat',
-      '200 reports / month · priority queue',
-      '50 stock monitoring alerts',
-      'API access (50K calls / month)',
-      'Priority model routing for the isolated batch',
+      '200 reports / month (metered) · higher concurrency',
+      '50 watchlist slots',
+      'MCP research endpoint (/mcp) — not brokerage routing',
+      'Priority model effort on debate / clerk passes',
     ],
   },
 };
@@ -285,6 +285,16 @@ export function alertLimitForPlan(plan: PlanId): number {
   if (plan === 'associate') return 6;
   if (plan === 'analyst') return 3;
   return 1;
+}
+
+/** Equity/desk convene reports per UTC month (matches pricing copy). */
+export function reportLimitForPlan(plan: PlanId): number {
+  if (plan === 'partners') return 200;
+  if (plan === 'committee') return 60;
+  if (plan === 'principal') return 40;
+  if (plan === 'associate') return 30;
+  if (plan === 'analyst') return 20;
+  return 1; // observer
 }
 
 /** Saved prediction reports / favorites per plan. */

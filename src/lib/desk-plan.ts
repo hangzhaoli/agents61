@@ -8,6 +8,7 @@ import { MASTERS, GROUP_META, GROUP_ORDER, type PipelineGroup } from '@/lib/mast
 import { extractSubject, type ResearchDomain } from '@/lib/extract-subject';
 import { mastersForPlan, PLANS, type PlanId } from '@/lib/tiers';
 import type { BriefKind } from '@/lib/brief-writer';
+import { selectOrganicMasters } from '@/lib/desk-harness';
 
 export type DeskIntent =
   | 'opportunity'
@@ -119,21 +120,85 @@ function domainFromIntent(intent: DeskIntent, extracted: ResearchDomain | null):
   return extracted === 'crypto' || extracted === 'emerging' ? extracted : 'ticker';
 }
 
-export function buildDeskPlan(message: string, planId: PlanId): DeskPlan {
+function pickDiverseSeats<T extends { group: PipelineGroup }>(roster: T[], cap: number): T[] {
+  if (cap <= 0 || roster.length <= cap) return roster.slice(0, Math.max(0, cap));
+  const picked: T[] = [];
+  const usedGroups = new Set<PipelineGroup>();
+  for (const m of roster) {
+    if (picked.length >= cap) break;
+    if (usedGroups.has(m.group)) continue;
+    picked.push(m);
+    usedGroups.add(m.group);
+  }
+  for (const m of roster) {
+    if (picked.length >= cap) break;
+    if (picked.includes(m)) continue;
+    picked.push(m);
+  }
+  return picked;
+}
+
+export function buildDeskPlan(
+  message: string,
+  planId: PlanId,
+  opts?: {
+    groups?: PipelineGroup[] | null;
+    seatCap?: number | null;
+    /** Default true: organically pick 4–5 best-matched unlocked masters instead of dumping all 16–61. */
+    organic?: boolean;
+    newsChat?: boolean;
+  }
+): DeskPlan {
   const question = message.trim();
   const extracted = extractSubject(question);
   const ticker = extracted.ticker;
-  const { intent, intentLabel } = classifyIntent(question, ticker, extracted.domain);
+  const { intent, intentLabel: baseIntentLabel } = classifyIntent(question, ticker, extracted.domain);
   const domain = domainFromIntent(intent, extracted.domain);
   const unlocked = mastersForPlan(planId);
+  const groupFilter =
+    opts?.groups && opts.groups.length > 0 ? new Set(opts.groups) : null;
   const boardScan =
     (intent === 'opportunity' || intent === 'crypto' || intent === 'emerging' || intent === 'private') &&
     !ticker;
-  const writingMasters = boardScan
-    ? unlocked
-        .filter((m) => OPPORTUNITY_GROUPS.includes(m.group))
-        .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group))
-    : unlocked;
+
+  const useOrganic = opts?.organic !== false && !groupFilter;
+  const chatHint = Boolean(opts?.newsChat) || /\bchat panel\b|\b3 seats?\b|\bthree seats?\b/i.test(question);
+
+  let writingMasters = unlocked;
+  let intentLabel = baseIntentLabel;
+
+  if (useOrganic) {
+    const cap =
+      opts?.seatCap && opts.seatCap > 0
+        ? Math.floor(opts.seatCap)
+        : chatHint
+          ? 3
+          : undefined;
+    const organicPick = selectOrganicMasters(question, planId, { cap, newsChat: chatHint });
+    writingMasters = organicPick.masters;
+    if (!chatHint && organicPick.focusLabel) {
+      intentLabel = organicPick.focusLabel;
+    }
+  } else {
+    writingMasters = boardScan
+      ? unlocked
+          .filter((m) => OPPORTUNITY_GROUPS.includes(m.group))
+          .sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group))
+      : unlocked;
+    if (groupFilter) {
+      const filtered = writingMasters.filter((m) => groupFilter.has(m.group));
+      if (filtered.length > 0) writingMasters = filtered;
+    }
+    const seatCap =
+      opts?.seatCap && opts.seatCap > 0
+        ? Math.floor(opts.seatCap)
+        : chatHint
+          ? 3
+          : null;
+    if (seatCap && seatCap > 0) {
+      writingMasters = pickDiverseSeats(writingMasters, seatCap);
+    }
+  }
 
   const seats: PlannedSeat[] = writingMasters.map((m) => ({
     slug: m.slug,

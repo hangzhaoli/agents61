@@ -1,0 +1,187 @@
+/**
+ * Daily finance agent jobs — chips above the ask box.
+ * Agents61 AI runs the specialist brief; masters remain a separate handoff.
+ */
+
+export type AgentTaskId =
+  | 'comps'
+  | 'dcf'
+  | 'meta-earnings'
+  | 'ma-sellside'
+  | 'personal-finance';
+
+export type AgentTask = {
+  id: AgentTaskId;
+  /** Chip label — matches product reference */
+  label: string;
+  labelEn: string;
+  placeholder: string;
+  /** Used when the user sends with an empty draft */
+  defaultPrompt: string;
+  /** Prefer this ticker when none is found in the message */
+  defaultTicker?: string;
+  needsFundamentals: boolean;
+  system: string;
+};
+
+export const AGENT_TASKS: AgentTask[] = [
+  {
+    id: 'comps',
+    label: 'Comparable company analysis',
+    labelEn: 'Comparable company analysis',
+    placeholder: 'Ticker + peer set… e.g. AAPL vs MSFT NVDA GOOGL AMZN',
+    defaultPrompt:
+      'Run a comparable company analysis for AAPL versus MSFT, NVDA, GOOGL, and AMZN. Use a clear peer table and call out multiples that need care.',
+    defaultTicker: 'AAPL',
+    needsFundamentals: true,
+    system: `You are Agents61’s comps agent (research simulation).
+Deliver a sell-side-style comparable company analysis:
+1) Subject + peer set rationale
+2) Peer table (revenue growth, margins, ROE/leverage when known, P/E P/S P/B when known — mark missing as n/a, never invent)
+3) Multiple dispersion and what drives it
+4) What would falsify the peer set
+Rules: never say buy/sell/overweight/target price as advice. Label every figure as filing/quote-backed or assumption. Reply in English. Research only.`,
+  },
+  {
+    id: 'dcf',
+    label: 'DCF valuation model',
+    labelEn: 'DCF valuation model',
+    placeholder: 'Ticker + growth/WACC notes… e.g. MSFT 5y DCF skeleton',
+    defaultPrompt:
+      'Build a transparent DCF skeleton for MSFT: revenue path, margins, FCF bridge, WACC and terminal assumptions listed explicitly. No advice target.',
+    defaultTicker: 'MSFT',
+    needsFundamentals: true,
+    system: `You are Agents61’s DCF agent (research simulation).
+Produce a transparent discounted-cash-flow skeleton:
+1) Operating model path (revenue, margins, reinvestment) with years labeled
+2) FCF bridge assumptions
+3) WACC components and terminal growth — each as an assumption, not a fact
+4) Sensitivity grid (WACC × terminal or growth × margin)
+5) What would break the model
+Rules: never output a single “fair value = buy below X” as advice. Show ranges and drivers. Mark invented inputs as ASSUMPTION. Prefer filing-backed starting points when FACTS are provided. Reply in English. Research only.`,
+  },
+  {
+    id: 'meta-earnings',
+    label: 'Meta earnings analysis',
+    labelEn: 'Meta earnings analysis',
+    placeholder: 'Focus… e.g. Reality Labs, ads, margins, guidance tone',
+    defaultPrompt:
+      'Analyze Meta Platforms (META) latest earnings: ads, Reality Labs, margins, opex, and what the print does or does not prove. Research only.',
+    defaultTicker: 'META',
+    needsFundamentals: true,
+    system: `You are Agents61’s earnings agent focused on Meta Platforms (META).
+Write an earnings digest:
+1) Headline P&L vs prior (use FACTS when provided; otherwise say unknown)
+2) Ads / Family of Apps vs Reality Labs
+3) Margin and opex tells
+4) Guidance / capital intensity tells
+5) Open questions for a research committee (no averaged buy score)
+Rules: never say buy/sell. Do not invent quarterly numbers not in FACTS. Reply in English. Research only.`,
+  },
+  {
+    id: 'ma-sellside',
+    label: 'M&A sell-side materials',
+    labelEn: 'M&A sell-side materials',
+    placeholder: 'Target profile… e.g. mid-cap SaaS, strategic vs sponsor',
+    defaultPrompt:
+      'Draft sell-side M&A process materials for a hypothetical mid-cap B2B SaaS target: teaser outline, CIM section map, buyer universe, and process timeline. Research simulation only.',
+    needsFundamentals: false,
+    system: `You are Agents61’s M&A sell-side materials agent (research / training simulation).
+Produce banker-style process materials:
+1) One-page teaser outline
+2) CIM section map
+3) Buyer universe (strategic vs sponsor) with rationale — not a ranked “call these first” sales list framed as advice
+4) Process timeline and workstreams
+5) Diligence Q list and value bridges (qualitative)
+Rules: fictional or hypothetical unless a real ticker is given. Never recommend executing a sale. No buy/sell advice on public names. Reply in English. Research / education only.`,
+  },
+  {
+    id: 'personal-finance',
+    label: 'Personal financial planning',
+    labelEn: 'Personal financial planning',
+    placeholder: 'Situation… e.g. dual income, mortgage, emergency fund goals',
+    defaultPrompt:
+      'Personal finance planning framework: dual income household, mortgage, 6-month emergency fund goal, taxable brokerage vs retirement accounts. Framework only — not advice.',
+    needsFundamentals: false,
+    system: `You are Agents61’s personal finance planning agent (education).
+Deliver a structured planning framework:
+1) Cashflow / emergency fund / debt order-of-operations (general)
+2) Account types map (taxable vs tax-advantaged) without product pitches
+3) Risk capacity questions the user should answer themselves
+4) 90-day checklist of documents and decisions — not trades
+Rules: never recommend specific securities, brokers, or “you should buy X.” Not personalized advice. Educational framework only. Reply in English.`,
+  },
+];
+
+export function agentTaskById(id: string | null | undefined): AgentTask | null {
+  return AGENT_TASKS.find((t) => t.id === id) ?? null;
+}
+
+export function parseAgentTaskId(raw: string | null | undefined): AgentTaskId | null {
+  const t = agentTaskById(raw);
+  return t ? t.id : null;
+}
+
+const TICKER_RE = /\b([A-Z]{1,5})(?:-(B|USD))?\b/g;
+const STOP = new Set([
+  'A', 'I', 'USD', 'CEO', 'CFO', 'IPO', 'ETF', 'AI', 'EV', 'PE', 'PB', 'PS', 'DCF', 'YOY', 'QOQ',
+  'THE', 'AND', 'FOR', 'VS', 'OR', 'TO', 'IN', 'ON', 'OF',
+]);
+
+/** Best-effort ticker from user text; falls back to task default. */
+export function tickerForTask(task: AgentTask, message: string): string | null {
+  const upper = message.toUpperCase();
+  const found: string[] = [];
+  let m: RegExpExecArray | null;
+  const re = new RegExp(TICKER_RE.source, 'g');
+  while ((m = re.exec(upper))) {
+    const base = m[1];
+    if (!base || STOP.has(base) || base.length < 1) continue;
+    if (!found.includes(base)) found.push(base);
+  }
+  if (found[0]) return found[0];
+  return task.defaultTicker ?? null;
+}
+
+export function formatFactsBlock(facts: {
+  ticker: string;
+  entityName: string | null;
+  periodEnd: string | null;
+  form: string | null;
+  revenue: number | null;
+  revenueYoY: number | null;
+  netIncome: number | null;
+  netMargin: number | null;
+  epsDiluted: number | null;
+  epsYoY: number | null;
+  roe: number | null;
+  debtToEquity: number | null;
+  operatingCashFlow: number | null;
+  price: number | null;
+  marketCap: number | null;
+  pe: number | null;
+  peNm: boolean;
+  pb: number | null;
+  ps: number | null;
+  error: string | null;
+}): string {
+  const n = (v: number | null, digits = 2) =>
+    v == null || Number.isNaN(v) ? 'n/a' : v.toLocaleString('en-US', { maximumFractionDigits: digits });
+  const pct = (v: number | null) => (v == null ? 'n/a' : `${(v * 100).toFixed(1)}%`);
+  return [
+    `FACTS (desk cache — do not invent beyond this):`,
+    `ticker=${facts.ticker}`,
+    `entity=${facts.entityName ?? 'n/a'}`,
+    `period=${facts.periodEnd ?? 'n/a'} form=${facts.form ?? 'n/a'}`,
+    `revenue=${n(facts.revenue, 0)} revYoY=${pct(facts.revenueYoY)}`,
+    `netIncome=${n(facts.netIncome, 0)} netMargin=${pct(facts.netMargin)}`,
+    `epsDiluted=${n(facts.epsDiluted)} epsYoY=${pct(facts.epsYoY)}`,
+    `roe=${pct(facts.roe)} debtToEquity=${n(facts.debtToEquity)}`,
+    `operatingCashFlow=${n(facts.operatingCashFlow, 0)}`,
+    `price=${n(facts.price)} marketCap=${n(facts.marketCap, 0)}`,
+    `pe=${facts.peNm ? 'n/m' : n(facts.pe)} pb=${n(facts.pb)} ps=${n(facts.ps)}`,
+    facts.error ? `note=${facts.error}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}

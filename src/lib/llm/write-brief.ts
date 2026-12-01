@@ -200,8 +200,8 @@ function templateBrief(
 }
 
 function engineLabel(engine: BriefEngine): string {
-  if (engine === 'deepseek-v4-pro') return 'DeepSeek V4-Pro';
-  if (engine === 'deepseek-v4-flash') return 'DeepSeek V4-Flash';
+  if (engine === 'deepseek-v4-pro') return 'Agents61 AI · deep';
+  if (engine === 'deepseek-v4-flash') return 'Agents61 AI';
   return 'methodology card';
 }
 
@@ -234,15 +234,52 @@ export type WriteBriefOpts = {
    * Injected as CONTEXT only — never averaged into a buy score.
    */
   researchPrepBlock?: string;
+  /**
+   * news-chat = plain-language headline opinions (no FACTS / P/E checklist).
+   * research = default IC memo path.
+   */
+  replyStyle?: 'research' | 'news-chat';
 };
+
+function newsChatTemplateBrief(master: Master, question: string, note: string): WrittenBrief {
+  const lens = master.signature.split('.')[0] || master.role;
+  const thesis = `Reading this headline through a ${lens} lens — I care about the story’s stay-power, not a one-day print.`;
+  const finding = [
+    `Here’s how I’d talk about it at the table: ${clip(question.replace(/^Talk about this headline[^.]*\.\s*/i, ''), 220)}`,
+    `My instinct: don’t treat the headline as a finished thesis. Ask what would still be true in six months.`,
+    `I’d change my mind if the next data print clearly kills the soft story underneath.`,
+  ].join(' ');
+  return {
+    slug: master.slug,
+    nameEn: master.nameEn,
+    role: master.role,
+    group: master.group,
+    stance: 'cautious',
+    looksAt: 'Headline chat — no single-stock FACTS file',
+    thesis: clip(thesis, 560),
+    why: clip(`Method habit: ${lens}. This is opinion chat, not a filing memo.`, 640),
+    finding: clip(finding, 2000),
+    risks: 'Headline risk: the tape can reverse without the narrative changing.',
+    wouldChangeMind: 'This seat flips if follow-through data contradicts the headline story.',
+    sourceLine: `News chat · ${note}`,
+    isolated: true,
+    engine: 'template',
+  };
+}
 
 export async function writeLlmBrief(opts: WriteBriefOpts): Promise<WrittenBrief> {
   const { master, subject, facts, question, kind, crypto, privateFacts, plan, news } = opts;
+  const newsChat = opts.replyStyle === 'news-chat';
   const fallbackNote = hasDeepseekKey()
-    ? 'DeepSeek fallback — methodology card'
-    : 'DeepSeek not configured — methodology card';
+    ? 'Agents61 AI fallback — methodology card'
+    : 'Agents61 AI not configured — methodology card';
 
-  const pack = getSourcePack(master.slug);
+  if (newsChat && !hasDeepseekKey()) {
+    return newsChatTemplateBrief(master, question, fallbackNote);
+  }
+
+  // News chat: skip source-pack checklists (they force empty P/E bars on macro headlines).
+  const pack = newsChat ? null : getSourcePack(master.slug);
   const packBuilt =
     pack &&
     (await buildPackContextAsync({
@@ -260,70 +297,109 @@ export async function writeLlmBrief(opts: WriteBriefOpts): Promise<WrittenBrief>
   }
 
   const persona = getPersona(master.slug);
-  const lane = persona?.modelLane ?? (master.group === 'debate' ? 'debate' : master.group === 'exit' ? 'verdict' : 'card');
-  const thinking = lane !== 'card';
+  const lane = newsChat
+    ? 'card'
+    : persona?.modelLane ?? (master.group === 'debate' ? 'debate' : master.group === 'exit' ? 'verdict' : 'card');
+  const thinking = !newsChat && lane !== 'card';
   const effort = thinking ? (plan === 'partners' ? 'max' : 'high') : undefined;
-  const timeoutMs = thinking ? 55_000 : 22_000;
-  const maxTokens = thinking ? 2800 : 1800;
+  const timeoutMs = newsChat ? 18_000 : thinking ? 55_000 : 22_000;
+  const maxTokens = newsChat ? 900 : thinking ? 2800 : 1800;
 
   const hard = persona?.hardRules?.slice(0, 3).map((r, i) => `${i + 1}. ${r}`).join('\n') ?? '';
   const looks = persona?.looksAt?.slice(0, 4).map((r) => `- ${r}`).join('\n') ?? '';
   const kills = persona?.killsThesisIf?.slice(0, 3).map((r) => `- ${r}`).join('\n') ?? '';
   const never = persona?.neverSays?.slice(0, 4).map((r) => `- ${r}`).join('\n') ?? '';
 
-  const system = [
-    persona?.systemPrompt ?? `You are simulating ${master.nameEn}'s public method for Agents61.`,
-    COMPLIANCE_BLOCK,
-    '',
-    REPORT_DIG_STANDARD,
-    '',
-    `VOICE: ${persona?.voice ?? master.era}`,
-    `OUTPUT STYLE: ${persona?.outputStyle ?? 'Concrete desk memo. Numbers first.'}`,
-    hard ? `HARD RULES:\n${hard}` : '',
-    looks ? `LOOKS AT:\n${looks}` : '',
-    kills ? `KILLS THESIS IF:\n${kills}` : '',
-    never ? `NEVER SAYS:\n${never}` : '',
-    '',
-    'DESK OUTPUT — reply with ONLY this JSON object, no markdown fences:',
-    '{',
-    '  "stance": "constructive|cautious|skeptical|inconclusive",',
-    '  "looksAt": "name the metrics you actually used AND the numbers from FACTS (e.g. ROE 18%, P/E 41)",',
-    '  "thesis": "2-4 sentences in THIS master\'s spoken voice — a real judgment, not brochure copy",',
-    '  "why": "tie stance to THIS method + at least two FACTS numbers + what bar they clear or miss (e.g. D/E 0.11 vs distress >2.5)",',
-    '  "finding": "Write like a short IC article (4-7 short paragraphs as ONE string). Structure: (1) method question this seat answers (2) numbers on file with thresholds — why pass/fail (3) what the method demands next (4) kill-shots or pendulum if debate/cycle (5) end with underwrite frame. Cite FACTS. If a SOURCE PACK checklist note is present, explain it in prose. Never invent numbers.",',
-    '  "risks": "2-3 concrete risks with numbers or mechanisms — not generic market risk",',
-    '  "wouldChangeMind": "one crisp falsifier with a measurable trigger",',
-    '  "underwriteFrame": "worth_further_homework|pass_for_now|insufficient_facts"',
-    '}',
-    'English only. Cite FACTS. If a number is absent, say "not on file." Do not invent news headlines. When a NEWS LAYER block is present you may cite it, attributed as unverified news — never merge it into FACTS numbers.',
-    'Forbidden: "you should buy/sell", target prices as orders, calendar tips ("buy Monday"), averaging other seats. You may state method-implied horizons (e.g. decade hold test) and entry/exit *conditions* as research discipline.',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const system = newsChat
+    ? [
+        persona?.systemPrompt ?? `You are simulating ${master.nameEn}'s public method for Agents61.`,
+        COMPLIANCE_BLOCK,
+        '',
+        `VOICE: ${persona?.voice ?? master.era}`,
+        'MODE: NEWS HEADLINE CHAT — not an equity research memo.',
+        'Reply like a sharp person at dinner who knows markets. Plain language. Short. Human.',
+        'You MAY use this master’s habits as color — but do NOT run filing checklists, P/E/P/B/ROE bars, SOURCE PACK [PASS]/[FAIL] counts, or “0 passed / 7 unknown.”',
+        'There is usually NO single-stock FACTS file for a macro headline. Do not invent one. Do not complain that ratios are missing.',
+        hard ? `HARD RULES (keep light):\n${hard}` : '',
+        never ? `NEVER SAYS:\n${never}` : '',
+        '',
+        'DESK OUTPUT — reply with ONLY this JSON object, no markdown fences:',
+        '{',
+        '  "stance": "constructive|cautious|skeptical|inconclusive",',
+        '  "looksAt": "one plain phrase — what angle you care about in the headline",',
+        '  "thesis": "1-2 sentences — your gut take in spoken voice",',
+        '  "why": "1-2 sentences — why, in everyday language",',
+        '  "finding": "A short chat reply (3-6 sentences as ONE string). What this might mean, what you’d watch next, one open question. Sound like conversation, not a report.",',
+        '  "risks": "one concrete risk in plain English",',
+        '  "wouldChangeMind": "one crisp falsifier in plain English",',
+        '  "underwriteFrame": "worth_further_homework|pass_for_now|insufficient_facts"',
+        '}',
+        'English only unless the user question is clearly Chinese — then match the user language.',
+        'Forbidden: "you should buy/sell", target prices as orders, fake FACTS numbers, research-template bureaucracy.',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : [
+        persona?.systemPrompt ?? `You are simulating ${master.nameEn}'s public method for Agents61.`,
+        COMPLIANCE_BLOCK,
+        '',
+        REPORT_DIG_STANDARD,
+        '',
+        `VOICE: ${persona?.voice ?? master.era}`,
+        `OUTPUT STYLE: ${persona?.outputStyle ?? 'Concrete desk memo. Numbers first.'}`,
+        hard ? `HARD RULES:\n${hard}` : '',
+        looks ? `LOOKS AT:\n${looks}` : '',
+        kills ? `KILLS THESIS IF:\n${kills}` : '',
+        never ? `NEVER SAYS:\n${never}` : '',
+        '',
+        'DESK OUTPUT — reply with ONLY this JSON object, no markdown fences:',
+        '{',
+        '  "stance": "constructive|cautious|skeptical|inconclusive",',
+        '  "looksAt": "name the metrics you actually used AND the numbers from FACTS (e.g. ROE 18%, P/E 41)",',
+        '  "thesis": "2-4 sentences in THIS master\'s spoken voice — a real judgment, not brochure copy",',
+        '  "why": "tie stance to THIS method + at least two FACTS numbers + what bar they clear or miss (e.g. D/E 0.11 vs distress >2.5)",',
+        '  "finding": "Write like a short IC article (4-7 short paragraphs as ONE string). Structure: (1) method question this seat answers (2) numbers on file with thresholds — why pass/fail (3) what the method demands next (4) kill-shots or pendulum if debate/cycle (5) end with underwrite frame. Cite FACTS. If a SOURCE PACK checklist note is present, explain it in prose. Never invent numbers.",',
+        '  "risks": "2-3 concrete risks with numbers or mechanisms — not generic market risk",',
+        '  "wouldChangeMind": "one crisp falsifier with a measurable trigger",',
+        '  "underwriteFrame": "worth_further_homework|pass_for_now|insufficient_facts"',
+        '}',
+        'English only. Cite FACTS. If a number is absent, say "not on file." Do not invent news headlines. When a NEWS LAYER block is present you may cite it, attributed as unverified news — never merge it into FACTS numbers.',
+        'Forbidden: "you should buy/sell", target prices as orders, calendar tips ("buy Monday"), averaging other seats. You may state method-implied horizons (e.g. decade hold test) and entry/exit *conditions* as research discipline.',
+      ]
+        .filter(Boolean)
+        .join('\n');
 
-  const user = [
-    `QUESTION: ${question}`,
-    `SUBJECT: ${subject}`,
-    `DOMAIN: ${kind}`,
-    `SEAT: ${master.nameEn} · ${master.role} · pipeline group ${master.group}`,
-    `SIGNATURE MOVE: ${master.signature}`,
-    opts.handoffNotes
-      ? `MODE: division of labor. You may read earlier pipeline notes below. Still apply YOUR test only. Peers in your group stay silent.\n\nUPSTREAM NOTES:\n${opts.handoffNotes}`
-      : 'MODE: isolated. You cannot see other masters. Write alone like a real IC memo.',
-    '',
-    'FACTS (ground truth for this run — do not invent beyond this block):',
-    kind === 'private' && privateFacts
-      ? privateFactsBlock(privateFacts)
-      : factsBlock(facts),
-    kind === 'crypto' ? `\nCRYPTO SNAPSHOT:\n${cryptoBlock(crypto)}` : '',
-    news ? `\n${newsBlock(news)}` : '',
-    opts.researchPrepBlock ? `\n${opts.researchPrepBlock}` : '',
-    packContext ? `\n${packContext}` : '',
-    '',
-    'Write like a short investment-committee article for THIS seat only. If SOURCE PACK checklist lines include [PASS]/[FAIL] with numbers, explain those bars in prose (what printed, what bar it clears or misses). CONTEXT/SOURCE PACK blocks are aids — not orders and not a composite rating.',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const user = newsChat
+    ? [
+        `HEADLINE CHAT QUESTION: ${question}`,
+        `SEAT: ${master.nameEn} · ${master.role}`,
+        `SIGNATURE MOVE (color only): ${master.signature}`,
+        'MODE: isolated news chat. No peer seats. No equity FACTS file required.',
+        'Reply in plain human language. Do not output research checklists.',
+      ].join('\n')
+    : [
+        `QUESTION: ${question}`,
+        `SUBJECT: ${subject}`,
+        `DOMAIN: ${kind}`,
+        `SEAT: ${master.nameEn} · ${master.role} · pipeline group ${master.group}`,
+        `SIGNATURE MOVE: ${master.signature}`,
+        opts.handoffNotes
+          ? `MODE: division of labor. You may read earlier pipeline notes below. Still apply YOUR test only. Peers in your group stay silent.\n\nUPSTREAM NOTES:\n${opts.handoffNotes}`
+          : 'MODE: isolated. You cannot see other masters. Write alone like a real IC memo.',
+        '',
+        'FACTS (ground truth for this run — do not invent beyond this block):',
+        kind === 'private' && privateFacts
+          ? privateFactsBlock(privateFacts)
+          : factsBlock(facts),
+        kind === 'crypto' ? `\nCRYPTO SNAPSHOT:\n${cryptoBlock(crypto)}` : '',
+        news ? `\n${newsBlock(news)}` : '',
+        opts.researchPrepBlock ? `\n${opts.researchPrepBlock}` : '',
+        packContext ? `\n${packContext}` : '',
+        '',
+        'Write like a short investment-committee article for THIS seat only. If SOURCE PACK checklist lines include [PASS]/[FAIL] with numbers, explain those bars in prose (what printed, what bar it clears or misses). CONTEXT/SOURCE PACK blocks are aids — not orders and not a composite rating.',
+      ]
+        .filter(Boolean)
+        .join('\n');
 
   try {
     const { content, model } = await deepseekChat({
@@ -336,22 +412,24 @@ export async function writeLlmBrief(opts: WriteBriefOpts): Promise<WrittenBrief>
       effort,
       timeoutMs,
       maxTokens,
-      temperature: thinking ? undefined : 0.35,
+      temperature: newsChat ? 0.55 : thinking ? undefined : 0.35,
     });
     const fields = parseFields(content);
-    const looksAt =
-      fields.looksAt || persona?.looksAt?.[0] || master.methodology.split('.')[0] || master.role;
+    const looksAt = newsChat
+      ? fields.looksAt || 'Headline angle'
+      : fields.looksAt || persona?.looksAt?.[0] || master.methodology.split('.')[0] || master.role;
     const engine: BriefEngine = model;
-    const frameLine =
-      fields.underwriteFrame.includes('pass')
-        ? 'Underwrite frame: Pass for now.'
-        : fields.underwriteFrame.includes('insufficient')
-          ? 'Underwrite frame: Insufficient facts.'
-          : 'Underwrite frame: Worth further homework.';
-    const finding =
-      fields.finding.includes('Underwrite frame') || fields.finding.includes('Worth further')
+    const finding = newsChat
+      ? fields.finding
+      : fields.finding.includes('Underwrite frame') || fields.finding.includes('Worth further')
         ? fields.finding
-        : `${fields.finding}\n\n${frameLine}`;
+        : `${fields.finding}\n\n${
+            fields.underwriteFrame.includes('pass')
+              ? 'Underwrite frame: Pass for now.'
+              : fields.underwriteFrame.includes('insufficient')
+                ? 'Underwrite frame: Insufficient facts.'
+                : 'Underwrite frame: Worth further homework.'
+          }`;
     return {
       slug: master.slug,
       nameEn: master.nameEn,
@@ -366,14 +444,15 @@ export async function writeLlmBrief(opts: WriteBriefOpts): Promise<WrittenBrief>
       wouldChangeMind: fields.wouldChangeMind.startsWith('This seat')
         ? fields.wouldChangeMind
         : `This seat flips if: ${fields.wouldChangeMind}`,
-      sourceLine: sourceTag(facts, engine),
+      sourceLine: newsChat ? `News chat · ${engineLabel(engine)}` : sourceTag(facts, engine),
       isolated: true,
       engine,
-      ...(packEvidence ? { packEvidence } : {}),
+      ...(packEvidence && !newsChat ? { packEvidence } : {}),
     };
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'DeepSeek call failed';
     console.error(`[write-brief] ${master.slug} fallback: ${reason}`);
+    if (newsChat) return newsChatTemplateBrief(master, question, fallbackNote);
     return templateBrief(master, subject, facts, question, kind, crypto, fallbackNote, packEvidence);
   }
 }

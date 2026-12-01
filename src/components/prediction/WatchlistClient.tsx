@@ -9,7 +9,7 @@ import { readWatchlist, removeFromWatchlist } from '@/lib/prediction/watchlist';
 import PredictionsSubnav from '@/components/prediction/PredictionsSubnav';
 import PredictionDisclaimer from '@/components/prediction/PredictionDisclaimer';
 
-export default function WatchlistClient() {
+export default function WatchlistClient({ embedded = false }: { embedded?: boolean }) {
   const [items, setItems] = useState<PredictionWatchItem[]>([]);
 
   useEffect(() => {
@@ -25,19 +25,24 @@ export default function WatchlistClient() {
 
   return (
     <div>
-      <PredictionsSubnav active="/predictions/watchlist" />
-      <header className="max-w-3xl mb-8">
-        <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900">Watchlist</h1>
-        <p className="mt-3 text-slate-600">
-          Track markets and whether the tape is moving toward or away from Agents61&apos;s estimate.
-          Snapshots at add time are preserved for comparison.
-        </p>
-      </header>
+      {embedded ? null : <PredictionsSubnav active="/predictions/watchlist" />}
+      {embedded ? null : (
+        <header className="max-w-3xl mb-8">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900">Watchlist</h1>
+          <p className="mt-3 text-slate-600">
+            Track markets and whether the tape is moving toward or away from Agents61&apos;s estimate.
+            Snapshots at add time are preserved for comparison.
+          </p>
+        </header>
+      )}
 
       {items.length === 0 ? (
         <div className="card p-8 text-center">
           <p className="text-sm text-slate-600 mb-4">No markets watched yet.</p>
-          <Link href="/predictions/scanner" className="btn-primary text-sm">
+          <Link
+            href={embedded ? '/dashboard?entry=pred-scanner' : '/predictions/scanner'}
+            className="btn-primary text-sm"
+          >
             Browse scanner
           </Link>
         </div>
