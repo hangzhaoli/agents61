@@ -2120,8 +2120,7 @@ body {
 }
 
 .desk-app {
-  display: flex;
-  align-items: stretch;
+  display: block;
   min-height: calc(100vh - 4rem);
   background: #f8fafc;
 }
@@ -2803,9 +2802,11 @@ body {
   border-right: 1px solid #e2e8f0;
   background: #fff;
   padding: 0.85rem 0.65rem 1rem;
-  position: sticky;
+  position: fixed;
+  left: 0;
   top: 4rem;
   height: calc(100vh - 4rem);
+  z-index: 40;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -3019,13 +3020,14 @@ body {
 }
 
 .desk-app-main {
-  flex: 1;
+  margin-left: 244px;
   min-width: 0;
-  background: #f8fafc;
+  background: #fff;
 }
 
 @media (max-width: 767px) {
   .desk-app {
+    display: flex;
     flex-direction: column;
   }
 
@@ -3033,10 +3035,17 @@ body {
     width: 100%;
     height: auto;
     position: static;
+    left: auto;
+    top: auto;
+    z-index: auto;
     border-right: none;
     border-bottom: 1px solid #e2e8f0;
     padding: 0.75rem;
     overflow: visible;
+  }
+
+  .desk-app-main {
+    margin-left: 0;
   }
 
   .desk-app-kicker,

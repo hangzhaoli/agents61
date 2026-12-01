@@ -2,6 +2,8 @@
  * Home hub cards — Lovart / Clico layout with finance atmosphere posters.
  */
 
+import type { WorkspaceEntry } from '@/lib/desk-nav';
+
 export type HomeModuleId =
   | 'mandate'
   | 'always-on'
@@ -19,8 +21,7 @@ export type HomeModule = {
   label: string;
   cardTitle: string;
   blurb: string;
-  /** Desk entry query — may include AmazVid-only ids kept for dead home UI. */
-  entry: string;
+  entry: WorkspaceEntry;
   href?: string;
   face: string;
   agentLine: string;

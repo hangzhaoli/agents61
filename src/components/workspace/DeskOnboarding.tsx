@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { Caveat } from 'next/font/google';
+
+const hand = Caveat({ subsets: ['latin'], weight: ['500', '600'] });
 import {
   INTENT_OPTIONS,
   SOURCE_OPTIONS,
@@ -80,26 +83,32 @@ export default function DeskOnboarding() {
         aria-label="Close welcome"
         onClick={skipAll}
       />
-      <div className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#faf8f5] shadow-2xl border border-slate-200/80">
+      <div
+        className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#faf8f5] shadow-2xl border border-slate-200/80"
+      >
         {step === 'letter' ? (
           <div className="px-7 pt-8 pb-7 sm:px-10 sm:pt-10 sm:pb-9">
-            <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-slate-400 mb-6">
-              Agents61 · a note for you
+            <p className="text-[11px] font-semibold tracking-[0.18em] uppercase text-slate-400 mb-5">
+              A note, before you start
             </p>
             <article
               id="desk-onboarding-title"
-              className="desk-welcome-letter text-[15px] leading-[1.75] text-slate-700"
-              style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+              className={`${hand.className} text-[1.35rem] leading-[1.55] text-slate-800`}
+              style={{
+                backgroundImage:
+                  'repeating-linear-gradient(transparent, transparent 1.45rem, rgba(0, 82, 217, 0.09) 1.5rem)',
+              }}
             >
-              <p className="mb-4">Welcome.</p>
-              <p className="mb-4">
-                Sixty-one investing masters sit on this desk — not one chatbot wearing many hats.
-                Ask a question. They dig the logic. You keep the judgment.
+              <p className="mb-3">Hey — glad you sat down.</p>
+              <p className="mb-3">
+                Sixty-one people who spent their lives in markets are here with your question.
+                They dig the logic. You keep the call.
               </p>
-              <p className="mb-4">
-                There is no buy button here. Homework first. Capital stays at your broker.
+              <p className="mb-3">
+                There is no buy button. Your money stays at your broker. This desk is just the
+                homework you wished someone would do with you.
               </p>
-              <p className="text-slate-500 italic">— The Agents61 desk</p>
+              <p className="text-slate-500">— written for you, Agents61</p>
             </article>
             <div className="mt-8 flex flex-col sm:flex-row gap-2 sm:justify-end">
               <button

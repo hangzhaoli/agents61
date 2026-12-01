@@ -4,24 +4,24 @@ import { ArrowRight } from 'lucide-react';
 const STEPS = [
   {
     n: '1',
-    title: 'Convene one ticker',
-    body: 'Open the desk, leave the method on Isolated, and run one US name you already understand. Read the split. Write the fact that would make you sell.',
+    title: 'Refuse — invert one ticker',
+    body: 'Open Analyze on Isolated. Run one US name you already understand. Read the split. Write the fact that would make you sell.',
     href: '/dashboard?entry=analyze',
     label: 'Open Analyze',
   },
   {
     n: '2',
-    title: 'Match a paper book',
-    body: 'Shares is long-only stock. Contract is a financed long-short simulation. The wheel uses model premiums, not a live options chain. None of them send orders.',
+    title: 'Rehearse — match a paper book',
+    body: 'Shares is long-only. Contract is a financed long-short sim. The wheel uses model premiums. None send orders.',
     href: '/research/us-quant',
     label: 'US quant',
   },
   {
     n: '3',
-    title: 'Keep crypto on its own desk',
-    body: 'Bitcoin and the other pairs live on the blockchain board as a paper perpetual. Do not force a stock multiple onto them.',
-    href: '/research/crypto',
-    label: 'Blockchain desk',
+    title: 'Rule / Odds — paper $100k or events',
+    body: 'Book a Quant Lab rule into the virtual $100k, or compare Agents61 probability to a Polymarket mid. Still no buy button.',
+    href: '/dashboard?entry=paper',
+    label: 'Paper $100k',
   },
 ] as const;
 
@@ -34,10 +34,12 @@ export default function NewcomerGuide({ compact = false }: { compact?: boolean }
             <div>
               <div className="badge badge-primary mb-3">New here</div>
               <h2 className={`font-extrabold text-slate-900 ${compact ? 'text-xl' : 'text-2xl md:text-3xl'}`}>
-                First sitting on the desk
+                First sitting with 61 investing masters
               </h2>
               <p className="mt-2 text-sm text-slate-600 max-w-2xl leading-relaxed">
-                Agents61 helps you refuse weak ideas and rehearse a rule on paper. It does not pay you and it does not place trades. The full walkthrough is the tutorial.
+                Mission: help you make more money through better research. Refuse weak ideas, dig
+                logic, hunt news opportunities, rehearse on paper. No buy button — capital compounds
+                at your broker.
               </p>
             </div>
             <Link

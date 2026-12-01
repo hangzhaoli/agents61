@@ -8,9 +8,9 @@ import { parsePlan } from '@/lib/tiers';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Committee Desk — Agents61',
+  title: 'Home — Agents61',
   description:
-    'Committee desk: pick Isolated or Division of labor, then ask a question, scan a board, research crypto, or line up masters. Isolated briefs or pipeline handoff. Clerk stacks. 16 / 29 / 48 / 61 seats.',
+    'Workspace home: ask the masters from one box, or open idea presets, strategies, paper $100k, and crypto tools.',
   robots: { index: false, follow: false },
 };
 

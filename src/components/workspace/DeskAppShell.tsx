@@ -1,51 +1,100 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
+  BadgeCheck,
   Bell,
+  BellRing,
   Bitcoin,
-  Compass,
+  ChevronDown,
   CreditCard,
-  Crosshair,
   FlaskConical,
+  Hammer,
+  Home,
   Landmark,
   LayoutGrid,
   MessageSquare,
+  Percent,
   Rocket,
+  ScrollText,
   Settings2,
-  Users,
   Wallet,
 } from 'lucide-react';
-import { initialsFrom, PROFILE_EVENT, readDeskProfile } from '@/lib/desk-profile';
-import { DESK_ENTRIES, parseWorkspaceEntry, type WorkspaceEntry } from '@/lib/desk-nav';
-import { DESK_MODES, parseDeskMode, type DeskMode } from '@/lib/desk-mode';
+import {
+  LOOP_ENTRIES,
+  RESEARCH_ENTRIES,
+  parseWorkspaceEntry,
+  type WorkspaceEntry,
+} from '@/lib/desk-nav';
 import { flashCheckoutHref } from '@/lib/flash-offer';
 import { MASTERS } from '@/lib/masters';
 import { isPaidPlan, isUnlocked, PLANS, type PlanId } from '@/lib/tiers';
 
+const LOOP_IDS: ReadonlySet<string> = new Set(LOOP_ENTRIES.map((e) => e.id));
+const RESEARCH_IDS: ReadonlySet<string> = new Set(RESEARCH_ENTRIES.map((e) => e.id));
+
 const ACCOUNT = [
-  { href: '/dashboard?entry=clerk', match: 'clerk', label: 'Clerk', hint: 'Coordinate seats', icon: MessageSquare },
-  { href: '/dashboard/kits', match: 'kits', label: 'Work kits', hint: 'Investor jobs', icon: LayoutGrid },
-  { href: '/dashboard/account?tab=subscription', match: 'subscription', label: 'Subscription', hint: 'Seats and extras', icon: CreditCard },
-  { href: '/dashboard/account?tab=profile', match: 'profile', label: 'Settings', hint: 'Avatar and name', icon: Settings2 },
+  {
+    href: '/dashboard?entry=clerk',
+    match: 'clerk',
+    label: 'Help desk',
+    hint: 'Ask how to use the tools',
+    icon: MessageSquare,
+  },
+  {
+    href: '/dashboard/kits',
+    match: 'kits',
+    label: 'Starter kits',
+    hint: 'Common jobs, step by step',
+    icon: LayoutGrid,
+  },
+  {
+    href: '/dashboard/account?tab=subscription',
+    match: 'subscription',
+    label: 'Plan & billing',
+    hint: 'How many masters you unlock',
+    icon: CreditCard,
+  },
+  {
+    href: '/dashboard/account?tab=profile',
+    match: 'profile',
+    label: 'Settings',
+    hint: 'Name and avatar',
+    icon: Settings2,
+  },
 ] as const;
 
 const ENTRY_ICONS = {
-  analyze: Crosshair,
-  discover: Compass,
+  mandate: ScrollText,
+  'always-on': BellRing,
+  proof: BadgeCheck,
+  build: Hammer,
+  'pred-gaps': Percent,
+  'pred-scanner': Percent,
+  'pred-watchlist': Percent,
+  'pred-desk': Percent,
   crypto: Bitcoin,
   'us-quant': Landmark,
   private: Rocket,
   quant: FlaskConical,
   paper: Wallet,
   watchlist: Bell,
-  lineup: Users,
 } as const;
 
+function deskHrefFor(id: WorkspaceEntry, onDesk: boolean, params: URLSearchParams) {
+  if (id === 'home') return '/dashboard';
+  const q = new URLSearchParams();
+  if (onDesk) {
+    const planQ = params.get('plan');
+    if (planQ) q.set('plan', planQ);
+  }
+  q.set('entry', id);
+  return `/dashboard?${q.toString()}`;
+}
+
 export default function DeskAppShell({
-  email,
   plan,
 }: {
   email: string;
@@ -53,20 +102,9 @@ export default function DeskAppShell({
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
-  const router = useRouter();
-  const [profile, setProfile] = useState({ displayName: '', avatarDataUrl: '' });
   const [flashActive, setFlashActive] = useState(false);
-
-  useEffect(() => {
-    const sync = () => setProfile(readDeskProfile());
-    sync();
-    window.addEventListener(PROFILE_EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(PROFILE_EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
+  const [loopOpen, setLoopOpen] = useState(false);
+  const [researchOpen, setResearchOpen] = useState(false);
 
   useEffect(() => {
     if (isPaidPlan(plan)) {
@@ -91,12 +129,21 @@ export default function DeskAppShell({
   const tab = params.get('tab');
   const entryParam = params.get('entry');
   const entry = parseWorkspaceEntry(entryParam);
-  const deskMode = parseDeskMode(params.get('mode'));
   const onDesk = pathname === '/dashboard';
-  const initials = initialsFrom(email, profile.displayName);
-  const planMeta = PLANS[plan];
+  const loopActive = onDesk && LOOP_IDS.has(entry);
+  const loopExpanded = loopOpen || loopActive;
+  const researchActive = onDesk && RESEARCH_IDS.has(entry);
+  const researchExpanded = researchOpen || researchActive;
   const unlocked = MASTERS.filter((m) => isUnlocked(plan, m.slug)).length;
   const locked = MASTERS.length - unlocked;
+
+  useEffect(() => {
+    if (loopActive) setLoopOpen(true);
+  }, [loopActive]);
+
+  useEffect(() => {
+    if (researchActive) setResearchOpen(true);
+  }, [researchActive]);
 
   function accountActive(match: string) {
     if (match === 'clerk') return onDesk && entry === 'clerk';
@@ -107,54 +154,99 @@ export default function DeskAppShell({
   }
 
   function deskHref(id: WorkspaceEntry) {
-    const q = new URLSearchParams();
-    if (onDesk) {
-      const mode = params.get('mode');
-      const planQ = params.get('plan');
-      const market = params.get('market');
-      if (mode) q.set('mode', mode);
-      if (planQ) q.set('plan', planQ);
-      if (id === 'lineup') {
-        if (market) q.set('market', market);
-        else if (entryParam === 'crypto') q.set('market', 'crypto');
-      }
-    }
-    q.set('entry', id);
-    return `/dashboard?${q.toString()}`;
+    return deskHrefFor(id, onDesk, params);
   }
 
-  function setDeskMode(next: DeskMode) {
-    const q = new URLSearchParams(params.toString());
-    if (next === 'isolated') q.delete('mode');
-    else q.set('mode', next);
-    const qs = q.toString();
-    router.replace(qs ? `/dashboard?${qs}` : '/dashboard', { scroll: false });
-  }
-
-  if (onDesk && entry === 'home') return null;
+  const onHome = onDesk && entry === 'home';
 
   return (
-    <aside className="desk-app-rail" aria-label="Desk">
-      <div className="desk-app-user">
-        <span className="desk-app-avatar" aria-hidden>
-          {profile.avatarDataUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={profile.avatarDataUrl} alt="" />
-          ) : (
-            initials
-          )}
-        </span>
-        <div className="min-w-0">
-          <div className="text-sm font-bold text-slate-900 truncate">
-            {profile.displayName || email.split('@')[0] || 'Desk'}
-          </div>
-          <div className="text-[11px] text-slate-500 truncate">
-            {planMeta.name} · {email || 'signed out'}
-          </div>
-        </div>
-      </div>
+    <aside className="desk-app-rail" aria-label="Workspace">
+      <nav className="desk-app-nav" aria-label="Workspace destinations">
+        <Link
+          href={deskHref('home')}
+          className={`desk-app-link ${onHome ? 'desk-app-link-on' : ''}`}
+        >
+          <Home className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+          <span>
+            <span className="block text-sm font-bold">Home</span>
+            <span className="block text-[11px] opacity-70">Ask · 61 masters</span>
+          </span>
+        </Link>
 
-      <nav className="desk-app-nav" aria-label="Desk destinations">
+        <div className="desk-app-kicker desk-app-kicker-desk">Investing loop</div>
+        <button
+          type="button"
+          className={`desk-app-link desk-app-link-toggle w-full text-left ${loopActive ? 'desk-app-link-on' : ''}`}
+          aria-expanded={loopExpanded}
+          onClick={() => setLoopOpen((v) => !v)}
+        >
+          <FlaskConical className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold">Investing loop</span>
+            <span className="block text-[11px] opacity-70">Mandate · watch · proof · build</span>
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform ${loopExpanded ? 'rotate-180' : ''}`}
+            strokeWidth={2}
+          />
+        </button>
+        {loopExpanded
+          ? LOOP_ENTRIES.map((item) => {
+              const Icon = ENTRY_ICONS[item.id];
+              const on = onDesk && entry === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  href={deskHref(item.id)}
+                  className={`desk-app-link desk-app-link-sub ${on ? 'desk-app-link-on' : ''}`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+                  <span>
+                    <span className="block text-sm font-bold">{item.title}</span>
+                    <span className="block text-[11px] opacity-70">{item.subtitle}</span>
+                  </span>
+                </Link>
+              );
+            })
+          : null}
+
+        <div className="desk-app-kicker desk-app-kicker-desk">Research desks</div>
+        <button
+          type="button"
+          className={`desk-app-link desk-app-link-toggle w-full text-left ${researchActive ? 'desk-app-link-on' : ''}`}
+          aria-expanded={researchExpanded}
+          onClick={() => setResearchOpen((v) => !v)}
+        >
+          <Percent className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold">Research desks</span>
+            <span className="block text-[11px] opacity-70">Predictions · strategies · paper</span>
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform ${researchExpanded ? 'rotate-180' : ''}`}
+            strokeWidth={2}
+          />
+        </button>
+        {researchExpanded
+          ? RESEARCH_ENTRIES.map((item) => {
+              const Icon = ENTRY_ICONS[item.id];
+              const on = onDesk && entry === item.id;
+              return (
+                <Link
+                  key={item.id}
+                  href={deskHref(item.id)}
+                  className={`desk-app-link desk-app-link-sub ${on ? 'desk-app-link-on' : ''}`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+                  <span>
+                    <span className="block text-sm font-bold">{item.title}</span>
+                    <span className="block text-[11px] opacity-70">{item.subtitle}</span>
+                  </span>
+                </Link>
+              );
+            })
+          : null}
+
         <div className="desk-app-kicker">Account</div>
         {ACCOUNT.map((item) => {
           const Icon = item.icon;
@@ -173,56 +265,18 @@ export default function DeskAppShell({
             </Link>
           );
         })}
-
-        <div className="desk-app-kicker desk-app-kicker-desk">Desk</div>
-        {DESK_ENTRIES.map((item) => {
-          const Icon = ENTRY_ICONS[item.id];
-          const on = onDesk && entry === item.id;
-          return (
-            <Link
-              key={item.id}
-              href={deskHref(item.id)}
-              className={`desk-app-link ${on ? 'desk-app-link-on' : ''}`}
-            >
-              <Icon className="h-4 w-4 shrink-0" strokeWidth={1.85} />
-              <span>
-                <span className="block text-sm font-bold">{item.title}</span>
-                <span className="block text-[11px] opacity-70">{item.subtitle}</span>
-              </span>
-            </Link>
-          );
-        })}
       </nav>
 
-      {onDesk && (
-        <div className="desk-app-modes" role="group" aria-label="How seats write">
-          {DESK_MODES.map((m) => {
-            const on = deskMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setDeskMode(m.id)}
-                className={`desk-app-mode ${on ? 'desk-app-mode-on' : ''}`}
-                title={m.hint}
-              >
-                {m.title}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       <div className="desk-app-seating">
-        <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">This desk</div>
+        <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Your plan</div>
         <div className="text-sm font-bold text-slate-900 mt-0.5">
-          {unlocked} lit · {locked} empty
+          {unlocked} masters on · {locked} locked
         </div>
         <Link
           href={flashActive ? flashCheckoutHref('analyst') : '/pricing'}
           className="mt-1 inline-block text-xs font-semibold text-[#0052d9] hover:underline"
         >
-          {flashActive ? 'Flash 15% checkout →' : 'Seating and price →'}
+          {flashActive ? 'Flash 15% checkout →' : 'See plans →'}
         </Link>
       </div>
     </aside>

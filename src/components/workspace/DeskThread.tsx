@@ -91,11 +91,17 @@ export default function DeskThread({
   skipPaywall?: boolean;
   trialUsed?: boolean;
   mode?: DeskMode;
+  /** When set (e.g. from Home), start the run on this page — no navigation. */
   initialQuestion?: string;
+  /** Compact chrome when nested under Home ask box. */
   embedded?: boolean;
+  /** Optional pipeline groups to staff (unlocked seats only). */
   groups?: string[] | null;
+  /** Cap writing seats (e.g. 3 for news chat). */
   seatCap?: number | null;
+  /** chat = 3-master bubbles; report = clerk-led memo; auto = infer from seat count */
   panel?: DeskResultPanel;
+  /** Specialist job id (comps, dcf, …) when the question should produce a work product first. */
   task?: string | null;
 }) {
   const params = useSearchParams();
@@ -468,12 +474,10 @@ export default function DeskThread({
             <div className="rounded-2xl border border-[#0052d9]/20 bg-white p-4 md:p-5 animate-fade-in">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
-                  <div className="text-xs font-bold tracking-widest text-[#0052d9] uppercase">
-                    SPECIALIST WORK PRODUCT{specialist.ticker ? ` · ${specialist.ticker}` : ''}
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Agent result{specialist.ticker ? ` · ${specialist.ticker}` : ''}
                   </div>
-                  <h3 className="text-base font-extrabold text-slate-900 mt-0.5">
-                    {specialist.label}
-                  </h3>
+                  <div className="text-sm font-bold text-slate-900">{specialist.label}</div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -487,7 +491,7 @@ export default function DeskThread({
                       )
                     }
                   >
-                    Stress-test with masters
+                    Research on this
                   </button>
                   <button type="button" onClick={editQuestion} className="btn-secondary text-xs">
                     <Pencil className="h-3.5 w-3.5" strokeWidth={2} />
@@ -746,14 +750,14 @@ function PlanCard({
   return (
     <div className="rounded-2xl border border-slate-100 bg-slate-50/80 p-4 md:p-5">
       <div className="text-xs font-bold tracking-widest text-slate-400 mb-2">
-        {compact ? 'MATCHED POD' : 'RUN SUMMARY'}
+        {compact ? 'REPORT STAFFING' : 'RUN SUMMARY'}
       </div>
       <h3 className="text-base font-extrabold text-slate-900">
         {agenda.ticker ? `${agenda.ticker} · ${agenda.intentLabel}` : agenda.intentLabel}
       </h3>
       <p className="text-sm text-slate-500 mt-1">
-        {agenda.planName}: {agenda.seats.length} matched masters ran
-        {agenda.deferredCount > 0 ? ` · ${agenda.deferredCount} more unlocked ready` : ''}
+        {agenda.planName}: {agenda.seats.length} seats
+        {agenda.deferredCount > 0 ? ` · ${agenda.deferredCount} more unlocked` : ''}
         {agenda.lockedCount > 0 ? ` · ${agenda.lockedCount} locked empty` : ''}
       </p>
       {!compact ? (
