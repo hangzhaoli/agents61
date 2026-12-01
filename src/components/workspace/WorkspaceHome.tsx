@@ -424,11 +424,11 @@ export default function WorkspaceHome({
           </Link>
         </p>
         <h1 className="workspace-home-title">
-          61 investing masters — make more money through research
+          61 investing masters — a question for what you came to do
         </h1>
         <p className="mt-3 text-sm md:text-base text-slate-700 max-w-lg mx-auto leading-relaxed">
-          Dig the logic. Hunt opportunities in news. Agents61 AI runs unlocked seats — never a buy
-          button.
+          A stock report, a financial read, a valuation, or a news question. Masters answer. Never a
+          buy button.
         </p>
 
         <div className="workspace-home-ask-stage">
