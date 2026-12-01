@@ -54,7 +54,7 @@ const TOPICS = [
 ] as const;
 
 function deskAskHref(ask: string) {
-  return `/dashboard?entry=analyze&q=${encodeURIComponent(ask)}`;
+  return `/dashboard?ask=${encodeURIComponent(ask)}`;
 }
 
 export default function TopicAskBand() {

@@ -131,6 +131,8 @@ export default function DeskAppShell({
     router.replace(qs ? `/dashboard?${qs}` : '/dashboard', { scroll: false });
   }
 
+  if (onDesk && entry === 'home') return null;
+
   return (
     <aside className="desk-app-rail" aria-label="Desk">
       <div className="desk-app-user">

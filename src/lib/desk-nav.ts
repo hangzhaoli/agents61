@@ -1,9 +1,10 @@
 /**
  * Desk destinations that used to live in a second left column.
- * Default landing is Ask the committee (analyze). Clerk stays on the account cluster.
+ * Default landing is the home ask composer. Clerk stays on the account cluster.
  */
 
 export type WorkspaceEntry =
+  | 'home'
   | 'clerk'
   | 'discover'
   | 'analyze'
@@ -16,7 +17,7 @@ export type WorkspaceEntry =
   | 'paper';
 
 export const DESK_ENTRIES: {
-  id: Exclude<WorkspaceEntry, 'clerk'>;
+  id: Exclude<WorkspaceEntry, 'clerk' | 'home'>;
   title: string;
   subtitle: string;
 }[] = [
@@ -33,6 +34,7 @@ export const DESK_ENTRIES: {
 
 export function parseWorkspaceEntry(raw: string | null): WorkspaceEntry {
   if (
+    raw === 'home' ||
     raw === 'analyze' ||
     raw === 'discover' ||
     raw === 'crypto' ||
@@ -45,6 +47,5 @@ export function parseWorkspaceEntry(raw: string | null): WorkspaceEntry {
   ) {
     return raw;
   }
-  // Agent-platform default: Ask the committee (not Clerk / marketing home).
-  return 'analyze';
+  return 'home';
 }

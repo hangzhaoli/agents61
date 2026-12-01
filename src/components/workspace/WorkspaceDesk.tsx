@@ -8,6 +8,7 @@ import ClerkPane from '@/components/workspace/ClerkPane';
 import NewcomerGuide from '@/components/landing/NewcomerGuide';
 import { GROUP_META, GROUP_ORDER, getMasterBySlug, MASTERS } from '@/lib/masters';
 import DeskThread from '@/components/workspace/DeskThread';
+import WorkspaceHome from '@/components/workspace/WorkspaceHome';
 import WatchlistPanel from '@/components/workspace/WatchlistPanel';
 import QuantLabPanel from '@/components/quant/QuantLabPanel';
 import PaperAccountPanel from '@/components/paper/PaperAccountPanel';
@@ -105,6 +106,20 @@ export default function WorkspaceDesk({
     }
     const qs = q.toString();
     router.replace(qs ? `/dashboard?${qs}` : '/dashboard', { scroll: false });
+  }
+
+  if (entry === 'home') {
+    return (
+      <div className="px-4 py-6 md:py-10">
+        <WorkspaceHome
+          plan={plan}
+          planName={planMeta.name}
+          trialLocked={trialUsed && !skipPaywall}
+          skipPaywall={skipPaywall}
+          trialUsed={trialUsed}
+        />
+      </div>
+    );
   }
 
   return (
