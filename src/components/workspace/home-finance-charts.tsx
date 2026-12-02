@@ -1,5 +1,5 @@
 type Point = { label: string; value: number };
-export type ChartKind = 'bar' | 'line' | 'area' | 'dots' | 'range';
+export type ChartKind = 'bar' | 'line' | 'area' | 'dots' | 'range' | 'hbar' | 'donut';
 export type CoverKind = 'masthead' | 'split' | 'memo' | 'terminal' | 'poster' | 'ledger' | 'quote' | 'sheet';
 
 export function FinanceChart({
@@ -30,6 +30,91 @@ export function FinanceChart({
   const yOf = (value: number) => padT + innerH - ((value - floor) / span) * innerH;
   const coords = points.map((p, i) => `${padL + i * step},${yOf(p.value)}`).join(' ');
   const area = `${padL},${padT + innerH} ${coords} ${padL + (points.length - 1) * step},${padT + innerH}`;
+  const palette = ['#1f7a4d', '#9f1239', '#b45309', '#1e3a5f', '#64748b', '#0f766e'];
+
+  if (kind === 'hbar') {
+    const rows = points.length;
+    const hh = tall ? 36 + rows * 36 : 16 + rows * 18;
+    const ww = tall ? 640 : 280;
+    const labelW = tall ? 92 : 46;
+    const plot = ww - labelW - (tall ? 78 : 28);
+    return (
+      <svg viewBox={`0 0 ${ww} ${hh}`} className="home-demo-chart" role="img" aria-label={unit || 'Horizontal bars'}>
+        {tall && unit ? (
+          <text x={ww / 2} y="14" textAnchor="middle" fontSize="12" fill="#334155">
+            {unit}
+          </text>
+        ) : null}
+        {points.map((p, i) => {
+          const y = (tall ? 24 : 4) + i * (tall ? 36 : 18);
+          const bw = Math.max(2, (p.value / max) * plot);
+          return (
+            <g key={p.label}>
+              <text x={labelW - 8} y={y + (tall ? 16 : 11)} textAnchor="end" fontSize={tall ? 12 : 9} fill="#334155">
+                {p.label}
+              </text>
+              <rect x={labelW} y={y + 2} width={bw} height={tall ? 16 : 10} fill={palette[i % palette.length]} />
+              {tall ? (
+                <text x={labelW + bw + 6} y={y + 15} fontSize="12" fill="#0f172a">
+                  {p.value}
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+
+  if (kind === 'donut') {
+    const total = points.reduce((sum, p) => sum + p.value, 0) || 1;
+    const size = tall ? 280 : 120;
+    const cx = tall ? 150 : 60;
+    const cy = size / 2;
+    const r = tall ? 78 : 36;
+    const stroke = tall ? 34 : 16;
+    let cursor = 0;
+    const circ = 2 * Math.PI * r;
+    return (
+      <svg viewBox={`0 0 ${tall ? 560 : 280} ${size}`} className="home-demo-chart" role="img" aria-label={unit || 'Donut'}>
+        {points.map((p, i) => {
+          const frac = p.value / total;
+          const dash = frac * circ;
+          const gap = circ - dash;
+          const rot = cursor * 360 - 90;
+          cursor += frac;
+          return (
+            <circle
+              key={p.label}
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill="none"
+              stroke={palette[i % palette.length]}
+              strokeWidth={stroke}
+              strokeDasharray={`${dash} ${gap}`}
+              transform={`rotate(${rot} ${cx} ${cy})`}
+            />
+          );
+        })}
+        {tall ? (
+          <>
+            <text x={cx} y={cy - 4} textAnchor="middle" fontSize="13" fontWeight="700" fill="#0f172a">
+              Total
+            </text>
+            <text x={cx} y={cy + 16} textAnchor="middle" fontSize="16" fontWeight="700" fill="#0f172a">
+              {Math.round(total)}
+            </text>
+            {points.map((p, i) => (
+              <text key={p.label} x="300" y={36 + i * 22} fontSize="12" fill="#334155">
+                {p.label} · {((p.value / total) * 100).toFixed(1)}%
+              </text>
+            ))}
+          </>
+        ) : null}
+      </svg>
+    );
+  }
 
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="home-demo-chart" role="img" aria-label={unit || kind}>

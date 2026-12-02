@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { BarChart3, FileText, Newspaper, Scale, X } from 'lucide-react';
-import { DemoCover, FinanceChart, type ChartKind, type CoverKind } from './home-finance-charts';
+import { DemoCover, type ChartKind, type CoverKind } from './home-finance-charts';
+import HomeFinanceDocument from './HomeFinanceDocument';
 import { pagesFor } from './home-finance-report-more';
 
 type Point = { label: string; value: number };
@@ -484,7 +485,13 @@ const LANES: DemoLane[] = [
   },
 ];
 
-export default function HomeFinanceDemos({ onTry }: { onTry: (prompt: string) => void }) {
+export default function HomeFinanceDemos({
+  onTry,
+  onPrompt,
+}: {
+  onTry: (prompt: string) => void;
+  onPrompt: (prompt: string) => void;
+}) {
   const [laneId, setLaneId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const lane = LANES.find((l) => l.id === laneId) ?? null;
@@ -533,7 +540,15 @@ export default function HomeFinanceDemos({ onTry }: { onTry: (prompt: string) =>
           </div>
           <div className="home-demo-row">
             {lane.demos.map((demo) => (
-              <button key={demo.id} type="button" className={`home-demo-card home-demo-card-${demo.cover}`} onClick={() => setOpenId(demo.id)}>
+              <button
+                key={demo.id}
+                type="button"
+                className={`home-demo-card home-demo-card-${demo.cover}`}
+                onClick={() => {
+                  onPrompt(demo.prompt);
+                  setOpenId(demo.id);
+                }}
+              >
                 <DemoCover demo={demo} pages={pagesFor(demo.id, demo.take).length} />
                 <span className="home-demo-card-label">{demo.title}</span>
                 <span className="home-demo-card-pages">{pagesFor(demo.id, demo.take).length} pages · {demo.chart}</span>
@@ -565,57 +580,8 @@ export default function HomeFinanceDemos({ onTry }: { onTry: (prompt: string) =>
                 </button>
               </div>
             </div>
-            <div className={`home-demo-report-body home-demo-layout-${open.layout}`}>
-              {(() => {
-                const pages = pagesFor(open.id, open.take);
-                return (
-                  <>
-                    <p className="home-demo-kicker">
-                      {pages.length} pages · {open.layout} · {open.chart} figure · not a rating
-                    </p>
-                    {open.layout === 'dossier' ? (
-                      <ol className="home-demo-toc">
-                        {pages.map((page, i) => (
-                          <li key={page.heading}>
-                            Page {i + 1}. {page.heading}
-                          </li>
-                        ))}
-                      </ol>
-                    ) : null}
-                    {open.layout === 'brief' ? (
-                      <p className="home-demo-brief-lead">{open.caption}. Signed as a short desk note, not a rating.</p>
-                    ) : null}
-                    {pages.map((page, i) => (
-                      <article key={page.heading} className="home-demo-page">
-                        <p className="home-demo-page-no">
-                          {open.layout === 'dialogue'
-                            ? `Q${i + 1}`
-                            : open.layout === 'ledger'
-                              ? `Row ${i + 1}`
-                              : open.layout === 'memo'
-                                ? `§ ${i + 1}`
-                                : `Page ${i + 1} of ${pages.length}`}
-                        </p>
-                        <h3>{page.heading}</h3>
-                        {page.paragraphs.map((p, pi) => (
-                          <p key={p.slice(0, 48)} className={open.layout === 'ledger' && pi === 0 ? 'home-demo-claim' : undefined}>
-                            {p}
-                          </p>
-                        ))}
-                        {page.figure ? (
-                          <>
-                            <FinanceChart points={open.points} kind={open.chart} tall unit={open.unit} />
-                            <p className="home-demo-caption">
-                              {open.figure}. {open.caption}. Illustrative {open.chart} figure inside the note, not a live filing.
-                            </p>
-                          </>
-                        ) : null}
-                      </article>
-                    ))}
-                    <p className="home-demo-sign">—— {open.author} 人格代理</p>
-                  </>
-                );
-              })()}
+            <div className="home-demo-report-body home-demo-report-paper">
+              <HomeFinanceDocument demo={open} />
             </div>
           </div>
         </div>

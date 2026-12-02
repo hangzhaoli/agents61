@@ -236,6 +236,17 @@ export default function WorkspaceHome({
     }
   }
 
+  function stagePrompt(prompt: string) {
+    typingRef.current.cancelled = true;
+    setAskTouched(true);
+    setTypingDemo(false);
+    setSelection('home');
+    setMastersQ(null);
+    setDraft(prompt);
+    setResult(null);
+    setError(null);
+  }
+
   function useDemoPrompt(prompt: string) {
     typingRef.current.cancelled = true;
     setAskTouched(true);
@@ -603,7 +614,7 @@ export default function WorkspaceHome({
           </div>
         ) : null}
 
-        <HomeFinanceDemos onTry={useDemoPrompt} />
+        <HomeFinanceDemos onTry={useDemoPrompt} onPrompt={stagePrompt} />
 
         <p className="mt-4 text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
           61 of history&apos;s sharpest investing minds, alive in AI — built to help you make more
