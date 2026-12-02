@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { BarChart3, FileText, Newspaper, Scale, X } from 'lucide-react';
-import { REPORT_PAGES } from './home-finance-reports';
+import { DemoCover, FinanceChart, type ChartKind, type CoverKind } from './home-finance-charts';
+import { pagesFor } from './home-finance-report-more';
 
 type Point = { label: string; value: number };
+type LayoutKind = 'dossier' | 'memo' | 'brief' | 'ledger' | 'dialogue';
 
 type Demo = {
   id: string;
@@ -13,6 +15,11 @@ type Demo = {
   prompt: string;
   /** Persona who signs the finished note */
   author: string;
+  cover: CoverKind;
+  chart: ChartKind;
+  layout: LayoutKind;
+  /** How many pages this note shows. Not every note is the same length. */
+  take: number;
   unit: string;
   figure: string;
   points: Point[];
@@ -33,6 +40,10 @@ const LANES: DemoLane[] = [
         id: 'aapl-compounder',
         title: 'AAPL — ten-year compounder',
         author: '沃伦·巴菲特',
+        cover: 'masthead',
+        chart: 'line',
+        layout: 'dossier',
+        take: 7,
         unit: 'Owner earnings index',
         caption: 'Owner earnings vs buybacks',
         prompt:
@@ -50,6 +61,10 @@ const LANES: DemoLane[] = [
         id: 'msft-invert',
         title: 'Invert MSFT before the cheer',
         author: '查理·芒格',
+        cover: 'terminal',
+        chart: 'line',
+        layout: 'memo',
+        take: 4,
         unit: 'Cloud growth, %',
         caption: 'What would break the cloud story',
         prompt:
@@ -67,6 +82,10 @@ const LANES: DemoLane[] = [
         id: 'brk-release',
         title: 'BRK.B after the Buffett release',
         author: '沃伦·巴菲特',
+        cover: 'quote',
+        chart: 'dots',
+        layout: 'dossier',
+        take: 6,
         unit: 'Earnings mix, index',
         caption: 'Facts versus the tape',
         prompt:
@@ -84,6 +103,10 @@ const LANES: DemoLane[] = [
         id: 'cost-quality',
         title: 'COST — membership quality',
         author: '查理·芒格',
+        cover: 'memo',
+        chart: 'area',
+        layout: 'brief',
+        take: 3,
         unit: 'Renewal rate, %',
         caption: 'Renewal versus merchandise',
         prompt:
@@ -107,6 +130,10 @@ const LANES: DemoLane[] = [
         id: 'meta-print',
         title: 'META earnings split',
         author: '菲利普·费雪',
+        cover: 'split',
+        chart: 'area',
+        layout: 'dialogue',
+        take: 6,
         unit: 'Segment index',
         caption: 'Ads versus Reality Labs',
         prompt:
@@ -124,6 +151,10 @@ const LANES: DemoLane[] = [
         id: 'nvda-print',
         title: 'NVDA — scarcity or cycle',
         author: '斯坦利·德鲁肯米勒',
+        cover: 'poster',
+        chart: 'line',
+        layout: 'dossier',
+        take: 7,
         unit: 'Data-center index',
         caption: 'Data-center print versus capex',
         prompt:
@@ -141,6 +172,10 @@ const LANES: DemoLane[] = [
         id: 'jpm-nii',
         title: 'JPM — net interest',
         author: '沃伦·巴菲特',
+        cover: 'ledger',
+        chart: 'range',
+        layout: 'ledger',
+        take: 4,
         unit: 'Income mix, index',
         caption: 'NII versus credit cost',
         prompt:
@@ -158,6 +193,10 @@ const LANES: DemoLane[] = [
         id: 'amzn-split',
         title: 'AMZN — retail versus AWS',
         author: '彼得·林奇',
+        cover: 'split',
+        chart: 'bar',
+        layout: 'memo',
+        take: 6,
         unit: 'Profit mix, index',
         caption: 'Which engine paid for the quarter',
         prompt:
@@ -181,6 +220,10 @@ const LANES: DemoLane[] = [
         id: 'msft-dcf',
         title: 'MSFT DCF skeleton',
         author: '赛斯·卡拉曼',
+        cover: 'terminal',
+        chart: 'line',
+        layout: 'dossier',
+        take: 6,
         unit: 'Value index vs WACC',
         caption: 'WACC and terminal as assumptions',
         prompt:
@@ -198,6 +241,10 @@ const LANES: DemoLane[] = [
         id: 'googl-sens',
         title: 'GOOGL sensitivity',
         author: '赛斯·卡拉曼',
+        cover: 'masthead',
+        chart: 'range',
+        layout: 'brief',
+        take: 3,
         unit: 'Case index',
         caption: 'Search margin versus capex',
         prompt:
@@ -215,6 +262,10 @@ const LANES: DemoLane[] = [
         id: 'v-fcf',
         title: 'V — cash, not a story',
         author: '沃伦·巴菲特',
+        cover: 'poster',
+        chart: 'area',
+        layout: 'memo',
+        take: 4,
         unit: 'Free cash index',
         caption: 'Free cash versus volume',
         prompt:
@@ -232,6 +283,10 @@ const LANES: DemoLane[] = [
         id: 'unh-margin',
         title: 'UNH — medical cost',
         author: '沃伦·巴菲特',
+        cover: 'ledger',
+        chart: 'line',
+        layout: 'ledger',
+        take: 5,
         unit: 'Medical cost ratio, %',
         caption: 'Margin versus cost trend',
         prompt:
@@ -255,6 +310,10 @@ const LANES: DemoLane[] = [
         id: 'mega-peers',
         title: 'Mega-cap peer table',
         author: '彼得·林奇',
+        cover: 'split',
+        chart: 'dots',
+        layout: 'ledger',
+        take: 4,
         unit: 'Earnings multiple',
         caption: 'AAPL MSFT GOOGL AMZN NVDA',
         prompt:
@@ -272,6 +331,10 @@ const LANES: DemoLane[] = [
         id: 'nvda-avgo',
         title: 'NVDA versus AVGO',
         author: '斯坦利·德鲁肯米勒',
+        cover: 'terminal',
+        chart: 'dots',
+        layout: 'brief',
+        take: 3,
         unit: 'Growth index',
         caption: 'Custom silicon versus the GPU print',
         prompt:
@@ -289,6 +352,10 @@ const LANES: DemoLane[] = [
         id: 'banks',
         title: 'Money-center banks',
         author: '赛斯·卡拉曼',
+        cover: 'ledger',
+        chart: 'range',
+        layout: 'dossier',
+        take: 6,
         unit: 'Return on equity, %',
         caption: 'JPM BAC WFC',
         prompt:
@@ -306,6 +373,10 @@ const LANES: DemoLane[] = [
         id: 'payments',
         title: 'V versus MA',
         author: '沃伦·巴菲特',
+        cover: 'masthead',
+        chart: 'line',
+        layout: 'memo',
+        take: 4,
         unit: 'Net take index',
         caption: 'Volume, incentives, take rate',
         prompt:
@@ -329,6 +400,10 @@ const LANES: DemoLane[] = [
         id: 'buffett-news',
         title: 'Buffett release, plain language',
         author: '查理·芒格',
+        cover: 'quote',
+        chart: 'dots',
+        layout: 'dossier',
+        take: 7,
         unit: 'Known vs unknown',
         caption: 'What December 1 established',
         prompt:
@@ -346,6 +421,10 @@ const LANES: DemoLane[] = [
         id: 'fed-path',
         title: 'Fed path versus soft landing',
         author: '瑞·达利欧',
+        cover: 'poster',
+        chart: 'line',
+        layout: 'memo',
+        take: 5,
         unit: 'Policy rate, %',
         caption: 'Cuts priced as permanent',
         prompt:
@@ -363,6 +442,10 @@ const LANES: DemoLane[] = [
         id: 'ai-capex',
         title: 'AI capex — who earns the return',
         author: '霍华德·马克斯',
+        cover: 'split',
+        chart: 'area',
+        layout: 'dialogue',
+        take: 6,
         unit: 'Spend index',
         caption: 'Spend versus ROIC',
         prompt:
@@ -380,6 +463,10 @@ const LANES: DemoLane[] = [
         id: 'oil-shock',
         title: 'Oil shock — spike or supply',
         author: '斯坦利·德鲁肯米勒',
+        cover: 'terminal',
+        chart: 'bar',
+        layout: 'brief',
+        take: 3,
         unit: 'Shock index',
         caption: 'Headline versus a lasting barrel',
         prompt:
@@ -396,50 +483,6 @@ const LANES: DemoLane[] = [
     ],
   },
 ];
-
-function MiniChart({ points, tall, unit }: { points: Point[]; tall?: boolean; unit?: string }) {
-  const max = Math.max(...points.map((p) => p.value), 1);
-  const peak = points.reduce((a, b) => (b.value > a.value ? b : a));
-  const h = tall ? 210 : 92;
-  const w = tall ? 560 : 320;
-  const padL = tall ? 44 : 16;
-  const padR = 12;
-  const gap = tall ? 14 : 8;
-  const barW = (w - padL - padR - gap * (points.length - 1)) / points.length;
-  return (
-    <svg viewBox={`0 0 ${w} ${h + 28}`} className="home-demo-chart" role="img" aria-label={unit || 'Sample chart'}>
-      {tall && unit ? (
-        <text x="14" y="14" fontSize="11" fill="#64748b">
-          {unit}
-        </text>
-      ) : null}
-      {points.map((p, i) => {
-        const bh = Math.max(4, (p.value / max) * (h - 36));
-        const x = padL + i * (barW + gap);
-        const y = h - bh;
-        const isPeak = p.label === peak.label && p.value === peak.value;
-        return (
-          <g key={p.label}>
-            <rect x={x} y={y} width={barW} height={bh} rx="2" fill="#0f172a" />
-            {tall ? (
-              <text x={x + barW / 2} y={y - 6} textAnchor="middle" fontSize="11" fill="#334155">
-                {p.value}
-              </text>
-            ) : null}
-            {tall && isPeak ? (
-              <text x={x + barW / 2} y={y - 20} textAnchor="middle" fontSize="11" fill="#b45309">
-                Peak
-              </text>
-            ) : null}
-            <text x={x + barW / 2} y={h + 16} textAnchor="middle" fontSize="11" fill="#64748b">
-              {p.label}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
 
 export default function HomeFinanceDemos({ onTry }: { onTry: (prompt: string) => void }) {
   const [laneId, setLaneId] = useState<string | null>(null);
@@ -490,13 +533,10 @@ export default function HomeFinanceDemos({ onTry }: { onTry: (prompt: string) =>
           </div>
           <div className="home-demo-row">
             {lane.demos.map((demo) => (
-              <button key={demo.id} type="button" className="home-demo-card" onClick={() => setOpenId(demo.id)}>
-                <span className="home-demo-sheet">
-                  <span className="home-demo-sheet-title">{demo.title}</span>
-                  <MiniChart points={demo.points} />
-                </span>
+              <button key={demo.id} type="button" className={`home-demo-card home-demo-card-${demo.cover}`} onClick={() => setOpenId(demo.id)}>
+                <DemoCover demo={demo} pages={pagesFor(demo.id, demo.take).length} />
                 <span className="home-demo-card-label">{demo.title}</span>
-                <span className="home-demo-card-pages">{REPORT_PAGES[demo.id].length} pages</span>
+                <span className="home-demo-card-pages">{pagesFor(demo.id, demo.take).length} pages · {demo.chart}</span>
               </button>
             ))}
           </div>
@@ -525,37 +565,57 @@ export default function HomeFinanceDemos({ onTry }: { onTry: (prompt: string) =>
                 </button>
               </div>
             </div>
-            <div className="home-demo-report-body">
-              <p className="home-demo-kicker">
-                {REPORT_PAGES[open.id].length}-page research note · industry analysis included · not a rating
-              </p>
-              <ol className="home-demo-toc">
-                {REPORT_PAGES[open.id].map((page, i) => (
-                  <li key={page.heading}>
-                    Page {i + 1}. {page.heading}
-                  </li>
-                ))}
-              </ol>
-              {REPORT_PAGES[open.id].map((page, i) => (
-                <article key={page.heading} className="home-demo-page">
-                  <p className="home-demo-page-no">
-                    Page {i + 1} of {REPORT_PAGES[open.id].length}
-                  </p>
-                  <h3>{page.heading}</h3>
-                  {page.paragraphs.map((p) => (
-                    <p key={p.slice(0, 64)}>{p}</p>
-                  ))}
-                  {page.figure ? (
-                    <>
-                      <MiniChart points={open.points} tall unit={open.unit} />
-                      <p className="home-demo-caption">
-                        {open.figure}. {open.caption}. Illustrative bars inside the note, not a live filing.
-                      </p>
-                    </>
-                  ) : null}
-                </article>
-              ))}
-              <p className="home-demo-sign">—— {open.author} 人格代理</p>
+            <div className={`home-demo-report-body home-demo-layout-${open.layout}`}>
+              {(() => {
+                const pages = pagesFor(open.id, open.take);
+                return (
+                  <>
+                    <p className="home-demo-kicker">
+                      {pages.length} pages · {open.layout} · {open.chart} figure · not a rating
+                    </p>
+                    {open.layout === 'dossier' ? (
+                      <ol className="home-demo-toc">
+                        {pages.map((page, i) => (
+                          <li key={page.heading}>
+                            Page {i + 1}. {page.heading}
+                          </li>
+                        ))}
+                      </ol>
+                    ) : null}
+                    {open.layout === 'brief' ? (
+                      <p className="home-demo-brief-lead">{open.caption}. Signed as a short desk note, not a rating.</p>
+                    ) : null}
+                    {pages.map((page, i) => (
+                      <article key={page.heading} className="home-demo-page">
+                        <p className="home-demo-page-no">
+                          {open.layout === 'dialogue'
+                            ? `Q${i + 1}`
+                            : open.layout === 'ledger'
+                              ? `Row ${i + 1}`
+                              : open.layout === 'memo'
+                                ? `§ ${i + 1}`
+                                : `Page ${i + 1} of ${pages.length}`}
+                        </p>
+                        <h3>{page.heading}</h3>
+                        {page.paragraphs.map((p, pi) => (
+                          <p key={p.slice(0, 48)} className={open.layout === 'ledger' && pi === 0 ? 'home-demo-claim' : undefined}>
+                            {p}
+                          </p>
+                        ))}
+                        {page.figure ? (
+                          <>
+                            <FinanceChart points={open.points} kind={open.chart} tall unit={open.unit} />
+                            <p className="home-demo-caption">
+                              {open.figure}. {open.caption}. Illustrative {open.chart} figure inside the note, not a live filing.
+                            </p>
+                          </>
+                        ) : null}
+                      </article>
+                    ))}
+                    <p className="home-demo-sign">—— {open.author} 人格代理</p>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

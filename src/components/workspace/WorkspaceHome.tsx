@@ -6,7 +6,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   ArrowRight,
-  ArrowUp,
   Briefcase,
   FileSpreadsheet,
   FileText,
@@ -17,6 +16,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import AskThinkingHarness from '@/components/workspace/AskThinkingHarness';
 import HomeFinanceDemos from '@/components/workspace/HomeFinanceDemos';
 import PaywallModal from '@/components/workspace/PaywallModal';
 import type { SuggestSelection } from '@/components/workspace/DeskModuleSuggest';
@@ -515,6 +515,10 @@ export default function WorkspaceHome({
               disabled={running || attachBusy}
             />
 
+            {askTouched && !typingDemo && draft.trim() && !mastersQ && !running ? (
+              <AskThinkingHarness draft={draft} phase="draft" />
+            ) : null}
+
             {attachments.length ? (
               <div className="workspace-home-attach-list" aria-label="Attached materials">
                 {attachments.map((a) => (
@@ -584,18 +588,20 @@ export default function WorkspaceHome({
                   typingDemo ||
                   (selection === 'home' && !draft.trim() && !attachments.length)
                 }
-                className="workspace-home-send-circle"
-                aria-label="Send"
+                className="workspace-home-send"
               >
-                {running ? (
-                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.5} />
-                ) : (
-                  <ArrowUp className="h-5 w-5" strokeWidth={2.5} />
-                )}
+                {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.5} /> : null}
+                Send
               </button>
             </div>
           </form>
         </div>
+
+        {mastersQ || running ? (
+          <div className="workspace-home-harness-slot">
+            <AskThinkingHarness draft={mastersQ || draft} phase="sent" />
+          </div>
+        ) : null}
 
         <HomeFinanceDemos onTry={useDemoPrompt} />
 
