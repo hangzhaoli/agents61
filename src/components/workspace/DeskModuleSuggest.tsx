@@ -12,6 +12,8 @@ const SHORT: Record<AgentTaskId, string> = {
   'meta-earnings': 'Earnings',
   'ma-sellside': 'M&A',
   'personal-finance': 'Planning',
+  'buffett-news': 'Buffett',
+  'buffett-playbook': 'Playbook',
 };
 
 /**
