@@ -429,13 +429,6 @@ export default function WorkspaceHome({
         <p className="mt-3 text-sm md:text-base text-slate-700 max-w-lg mx-auto leading-relaxed">
           Tell us the need — agents pick the right masters to answer, research, or get it done.
         </p>
-        <p className="mt-2 text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
-          From quick answers to deep research to hands-on tasks — whatever the job takes.
-        </p>
-        <p className="mt-2 text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
-          61 of history&apos;s sharpest investing minds, alive in AI — built to help you make more
-          money in the financial markets.
-        </p>
 
         <div className="workspace-home-ask-stage">
           <form id="workspace-home-ask" onSubmit={onSubmit} className="workspace-home-ask">
@@ -588,6 +581,11 @@ export default function WorkspaceHome({
             </div>
           </form>
         </div>
+
+        <p className="mt-4 text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+          61 of history&apos;s sharpest investing minds, alive in AI — built to help you make more
+          money in the financial markets.
+        </p>
 
         <div className="workspace-home-master-wall">
           <div className="workspace-home-master-wall-meta">
