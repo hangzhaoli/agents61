@@ -23,19 +23,19 @@ export default function TradeGuidePanel({
 }) {
   const actionLabel =
     guide.action === 'lean_yes'
-      ? '偏 YES'
+      ? 'Lean YES'
       : guide.action === 'lean_no'
-        ? '偏 NO'
+        ? 'Lean NO'
         : guide.action === 'skip'
-          ? '观望'
-          : '先看';
+          ? 'Stand aside'
+          : 'Read first';
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-5 md:p-6 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-wider text-[#0052d9]">
-            {title ?? '区块链交易指导'}
+            {title ?? 'On-chain trade guide'}
           </p>
           <h3 className="text-lg font-bold text-slate-900 mt-0.5">{guide.headline}</h3>
           {question ? (
@@ -59,26 +59,26 @@ export default function TradeGuidePanel({
 
       <div className="grid sm:grid-cols-4 gap-2 text-center">
         <div className="rounded-lg border border-slate-100 bg-white px-2 py-2">
-          <p className="text-[10px] text-slate-400">市场胜算</p>
+          <p className="text-[10px] text-slate-400">Market odds</p>
           <p className="font-extrabold tabular-nums text-slate-900">{guide.marketOdds}%</p>
         </div>
         <div className="rounded-lg border border-slate-100 bg-white px-2 py-2">
-          <p className="text-[10px] text-slate-400">我们的胜算</p>
+          <p className="text-[10px] text-slate-400">Our odds</p>
           <p className="font-extrabold tabular-nums text-[#0052d9]">{guide.ourOdds}%</p>
         </div>
         <div className="rounded-lg border border-slate-100 bg-white px-2 py-2">
-          <p className="text-[10px] text-slate-400">差了多少</p>
+          <p className="text-[10px] text-slate-400">Gap</p>
           <p className="font-extrabold tabular-nums text-cyan-700">{formatGap(guide.gap)}</p>
         </div>
         <div className="rounded-lg border border-slate-100 bg-white px-2 py-2">
-          <p className="text-[10px] text-slate-400">确信度</p>
+          <p className="text-[10px] text-slate-400">Confidence</p>
           <p className="font-extrabold tabular-nums text-amber-900">{guide.confidenceLabel}</p>
         </div>
       </div>
 
       <div className="grid md:grid-cols-2 gap-3">
         <div className="rounded-xl border border-slate-100 bg-white p-3">
-          <p className="text-xs font-bold text-slate-900 mb-1">仓位参考</p>
+          <p className="text-xs font-bold text-slate-900 mb-1">Size reference</p>
           <p className="text-sm text-slate-600">{guide.sizeHint}</p>
           <p className="text-xs text-slate-500 mt-2">{guide.holdHint}</p>
           {guide.side && onApplySide ? (
@@ -87,12 +87,12 @@ export default function TradeGuidePanel({
               onClick={() => onApplySide(guide.side!)}
               className="btn-primary text-xs mt-3"
             >
-              按指导选 {guide.side}
+              Use this guide: {guide.side}
             </button>
           ) : null}
         </div>
         <div className="rounded-xl border border-slate-100 bg-white p-3">
-          <p className="text-xs font-bold text-slate-900 mb-2">链上执行清单（Polygon）</p>
+          <p className="text-xs font-bold text-slate-900 mb-2">On-chain checklist (Polygon)</p>
           <ul className="space-y-1.5">
             {guide.chainChecks.map((c) => (
               <li key={c.id} className="flex items-start gap-2 text-xs text-slate-600">
@@ -106,15 +106,15 @@ export default function TradeGuidePanel({
           </ul>
           <p className="text-[11px] text-slate-400 mt-2">
             {guide.canSuggestLive
-              ? '清单大致就绪时可切 Live 签名下单。'
-              : '清单未齐时先用 Paper，或到 polymarket.com 补 USDC/授权。'}
+              ? 'When the checklist is mostly ready, switch to Live and sign the order.'
+              : 'If the checklist is incomplete, stay on paper, or fund and approve USDC on polymarket.com.'}
           </p>
         </div>
       </div>
 
       <div className="grid md:grid-cols-2 gap-3">
         <div>
-          <p className="text-xs font-bold text-emerald-800 mb-1">可以做</p>
+          <p className="text-xs font-bold text-emerald-800 mb-1">Do</p>
           <ul className="space-y-1">
             {guide.doList.map((line) => (
               <li key={line} className="text-xs text-slate-600 pl-2 border-l-2 border-emerald-200">
@@ -124,7 +124,7 @@ export default function TradeGuidePanel({
           </ul>
         </div>
         <div>
-          <p className="text-xs font-bold text-rose-800 mb-1">别做</p>
+          <p className="text-xs font-bold text-rose-800 mb-1">Do not</p>
           <ul className="space-y-1">
             {guide.dontList.map((line) => (
               <li key={line} className="text-xs text-slate-600 pl-2 border-l-2 border-rose-200">
@@ -136,7 +136,7 @@ export default function TradeGuidePanel({
       </div>
 
       <p className="text-[10px] text-slate-400 leading-relaxed">
-        研究模拟指导，帮助你自己在 Polygon / Polymarket CLOB 上决策；不是代客下单，也不是稳赚承诺。
+        Research guidance so you can decide on the Polygon / Polymarket CLOB yourself. It does not place the order for you, and it does not promise a profit.
       </p>
     </section>
   );

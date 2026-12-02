@@ -174,7 +174,7 @@ export function confidenceScore(c: Confidence): number {
   return 35;
 }
 
-/** Plain-language confidence: 确信度约 xx% / 约八成把握 */
+/** Plain-language confidence for the English UI. */
 export function formatConfidencePlain(c: Confidence): {
   score: number;
   short: string;
@@ -185,37 +185,37 @@ export function formatConfidencePlain(c: Confidence): {
   if (c === 'High') {
     return {
       score,
-      short: `约 ${score}%`,
-      label: '确信度高',
-      detail: '我们对这个判断把握较大（大约八成）',
+      short: `~${score}%`,
+      label: 'High confidence',
+      detail: 'We are fairly sure of this read (about eight in ten).',
     };
   }
   if (c === 'Medium') {
     return {
       score,
-      short: `约 ${score}%`,
-      label: '确信度中',
-      detail: '我们对这个判断把握一般（大约五成多）',
+      short: `~${score}%`,
+      label: 'Medium confidence',
+      detail: 'We are only moderately sure of this read (a bit over half).',
     };
   }
   return {
     score,
-    short: `约 ${score}%`,
-    label: '确信度低',
-    detail: '我们对这个判断把握偏弱（大约三成多）',
+    short: `~${score}%`,
+    label: 'Low confidence',
+    detail: 'We are not sure of this read (about a third).',
   };
 }
 
-/** Plain YES odds label — “胜算” = chance YES resolves true, not guaranteed profit. */
+/** Plain YES odds label. Odds mean the chance YES resolves true, not a guaranteed profit. */
 export function formatYesOdds(pct: number): string {
   return `${Math.round(pct)}%`;
 }
 
 export function gapPlain(gap: number): string {
   const abs = Math.abs(Math.round(gap));
-  if (gap > 0) return `我们比市场更看好 YES（多 ${abs} 个点）`;
-  if (gap < 0) return `我们比市场更不看好 YES（少 ${abs} 个点）`;
-  return '我们和市场看法差不多';
+  if (gap > 0) return `We like YES more than the market (by ${abs} points)`;
+  if (gap < 0) return `We like YES less than the market (by ${abs} points)`;
+  return 'We are close to the market';
 }
 
 export function formatVolume(n: number): string {

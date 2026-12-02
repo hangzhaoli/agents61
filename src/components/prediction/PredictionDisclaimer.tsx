@@ -1,8 +1,8 @@
 export default function PredictionDisclaimer() {
   return (
     <aside className="mt-12 rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-xs text-slate-500 leading-relaxed">
-      Agents61 提供研究概率、胜算差与区块链执行清单，供你自行决策。指导不是代客交易，也不保证盈亏。
-      Live 模式由你的钱包在 Polygon 上签名；Agents61 不保管私钥或 USDC。部分地区可能限制预测市场参与。
+      Agents61 shows research probabilities, the gap versus the market, and a Polygon execution checklist for you to decide. Guidance is not a trade placed for you, and it does not promise a profit or a loss.
+      Live mode is signed by your wallet on Polygon. Agents61 does not hold your private key or your USDC. Some regions may restrict prediction-market participation.
     </aside>
   );
 }

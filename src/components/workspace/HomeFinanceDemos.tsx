@@ -40,7 +40,7 @@ const LANES: DemoLane[] = [
       {
         id: 'aapl-compounder',
         title: 'AAPL — ten-year compounder',
-        author: '沃伦·巴菲特',
+        author: 'Warren Buffett',
         cover: 'masthead',
         chart: 'line',
         layout: 'dossier',
@@ -61,7 +61,7 @@ const LANES: DemoLane[] = [
       {
         id: 'msft-invert',
         title: 'Invert MSFT before the cheer',
-        author: '查理·芒格',
+        author: 'Charlie Munger',
         cover: 'terminal',
         chart: 'line',
         layout: 'memo',
@@ -82,7 +82,7 @@ const LANES: DemoLane[] = [
       {
         id: 'brk-release',
         title: 'BRK.B after the Buffett release',
-        author: '沃伦·巴菲特',
+        author: 'Warren Buffett',
         cover: 'quote',
         chart: 'dots',
         layout: 'dossier',
@@ -103,7 +103,7 @@ const LANES: DemoLane[] = [
       {
         id: 'cost-quality',
         title: 'COST — membership quality',
-        author: '查理·芒格',
+        author: 'Charlie Munger',
         cover: 'memo',
         chart: 'area',
         layout: 'brief',
@@ -130,7 +130,7 @@ const LANES: DemoLane[] = [
       {
         id: 'meta-print',
         title: 'META earnings split',
-        author: '菲利普·费雪',
+        author: 'Philip Fisher',
         cover: 'split',
         chart: 'area',
         layout: 'dialogue',
@@ -151,7 +151,7 @@ const LANES: DemoLane[] = [
       {
         id: 'nvda-print',
         title: 'NVDA — scarcity or cycle',
-        author: '斯坦利·德鲁肯米勒',
+        author: 'Stanley Druckenmiller',
         cover: 'poster',
         chart: 'line',
         layout: 'dossier',
@@ -172,7 +172,7 @@ const LANES: DemoLane[] = [
       {
         id: 'jpm-nii',
         title: 'JPM — net interest',
-        author: '沃伦·巴菲特',
+        author: 'Warren Buffett',
         cover: 'ledger',
         chart: 'range',
         layout: 'ledger',
@@ -193,7 +193,7 @@ const LANES: DemoLane[] = [
       {
         id: 'amzn-split',
         title: 'AMZN — retail versus AWS',
-        author: '彼得·林奇',
+        author: 'Peter Lynch',
         cover: 'split',
         chart: 'bar',
         layout: 'memo',
@@ -220,7 +220,7 @@ const LANES: DemoLane[] = [
       {
         id: 'msft-dcf',
         title: 'MSFT DCF skeleton',
-        author: '赛斯·卡拉曼',
+        author: 'Seth Klarman',
         cover: 'terminal',
         chart: 'line',
         layout: 'dossier',
@@ -241,7 +241,7 @@ const LANES: DemoLane[] = [
       {
         id: 'googl-sens',
         title: 'GOOGL sensitivity',
-        author: '赛斯·卡拉曼',
+        author: 'Seth Klarman',
         cover: 'masthead',
         chart: 'range',
         layout: 'brief',
@@ -262,7 +262,7 @@ const LANES: DemoLane[] = [
       {
         id: 'v-fcf',
         title: 'V — cash, not a story',
-        author: '沃伦·巴菲特',
+        author: 'Warren Buffett',
         cover: 'poster',
         chart: 'area',
         layout: 'memo',
@@ -283,7 +283,7 @@ const LANES: DemoLane[] = [
       {
         id: 'unh-margin',
         title: 'UNH — medical cost',
-        author: '沃伦·巴菲特',
+        author: 'Warren Buffett',
         cover: 'ledger',
         chart: 'line',
         layout: 'ledger',
@@ -310,7 +310,7 @@ const LANES: DemoLane[] = [
       {
         id: 'mega-peers',
         title: 'Mega-cap peer table',
-        author: '彼得·林奇',
+        author: 'Peter Lynch',
         cover: 'split',
         chart: 'dots',
         layout: 'ledger',
@@ -331,7 +331,7 @@ const LANES: DemoLane[] = [
       {
         id: 'nvda-avgo',
         title: 'NVDA versus AVGO',
-        author: '斯坦利·德鲁肯米勒',
+        author: 'Stanley Druckenmiller',
         cover: 'terminal',
         chart: 'dots',
         layout: 'brief',
@@ -352,7 +352,7 @@ const LANES: DemoLane[] = [
       {
         id: 'banks',
         title: 'Money-center banks',
-        author: '赛斯·卡拉曼',
+        author: 'Seth Klarman',
         cover: 'ledger',
         chart: 'range',
         layout: 'dossier',
@@ -373,7 +373,7 @@ const LANES: DemoLane[] = [
       {
         id: 'payments',
         title: 'V versus MA',
-        author: '沃伦·巴菲特',
+        author: 'Warren Buffett',
         cover: 'masthead',
         chart: 'line',
         layout: 'memo',
@@ -400,7 +400,7 @@ const LANES: DemoLane[] = [
       {
         id: 'buffett-news',
         title: 'Buffett release, plain language',
-        author: '查理·芒格',
+        author: 'Charlie Munger',
         cover: 'quote',
         chart: 'dots',
         layout: 'dossier',
@@ -421,7 +421,7 @@ const LANES: DemoLane[] = [
       {
         id: 'fed-path',
         title: 'Fed path versus soft landing',
-        author: '瑞·达利欧',
+        author: 'Ray Dalio',
         cover: 'poster',
         chart: 'line',
         layout: 'memo',
@@ -442,7 +442,7 @@ const LANES: DemoLane[] = [
       {
         id: 'ai-capex',
         title: 'AI capex — who earns the return',
-        author: '霍华德·马克斯',
+        author: 'Howard Marks',
         cover: 'split',
         chart: 'area',
         layout: 'dialogue',
@@ -463,7 +463,7 @@ const LANES: DemoLane[] = [
       {
         id: 'oil-shock',
         title: 'Oil shock — spike or supply',
-        author: '斯坦利·德鲁肯米勒',
+        author: 'Stanley Druckenmiller',
         cover: 'terminal',
         chart: 'bar',
         layout: 'brief',

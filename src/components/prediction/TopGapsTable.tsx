@@ -7,17 +7,17 @@ import { sortGapRows } from '@/lib/prediction/gaps';
 import { formatConfidencePlain, formatGap } from '@/lib/prediction/types';
 
 const SORTS: { id: GapSort; label: string }[] = [
-  { id: 'abs_gap', label: '差得最多' },
-  { id: 'confidence', label: '确信度最高' },
-  { id: 'volume', label: '成交量最大' },
-  { id: 'newest', label: '较新' },
-  { id: 'closing', label: '快到期' },
+  { id: 'abs_gap', label: 'Widest gap' },
+  { id: 'confidence', label: 'Highest confidence' },
+  { id: 'volume', label: 'Highest volume' },
+  { id: 'newest', label: 'Newer' },
+  { id: 'closing', label: 'Closing soon' },
 ];
 
 export default function TopGapsTable({
   rows,
-  title = '胜算差最大的盘',
-  subtitle = '市场胜算 vs 我们的胜算：差得越多，越值得点进去看确信度。',
+  title = 'Widest probability gaps',
+  subtitle = 'Market odds versus our odds. A wider gap is the one worth opening for the confidence read.',
 }: {
   rows: GapRow[];
   title?: string;
@@ -33,7 +33,7 @@ export default function TopGapsTable({
 
       <div className="flex flex-wrap gap-2 mb-5">
         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 self-center mr-1">
-          排序
+          Sort
         </span>
         {SORTS.map((s) => (
           <button
@@ -58,12 +58,12 @@ export default function TopGapsTable({
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-200">
-                <th className="py-2 pr-3 font-bold">问题</th>
-                <th className="py-2 pr-3 font-bold">市场胜算</th>
-                <th className="py-2 pr-3 font-bold">我们的胜算</th>
-                <th className="py-2 pr-3 font-bold">差了多少</th>
-                <th className="py-2 pr-3 font-bold">确信度</th>
-                <th className="py-2 font-bold">成交量</th>
+                <th className="py-2 pr-3 font-bold">Question</th>
+                <th className="py-2 pr-3 font-bold">Market odds</th>
+                <th className="py-2 pr-3 font-bold">Our odds</th>
+                <th className="py-2 pr-3 font-bold">Gap</th>
+                <th className="py-2 pr-3 font-bold">Confidence</th>
+                <th className="py-2 font-bold">Volume</th>
               </tr>
             </thead>
             <tbody>

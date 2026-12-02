@@ -2746,8 +2746,15 @@ body {
 
 .home-doc-sub {
   margin: 0.45rem 0 0.8rem;
-  font-size: 1.02rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
   color: #334155;
+}
+
+.home-doc-lead {
+  font-size: 1.05rem;
+  line-height: 1.55;
+  color: #0f172a;
 }
 
 .home-doc-rule,

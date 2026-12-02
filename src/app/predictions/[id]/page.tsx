@@ -89,7 +89,7 @@ export default async function PredictionDetailPage({ params }: Props) {
           <AnalyzeButton marketId={market.id} />
           <WatchlistButton market={market} agents61Probability={agents61} />
           <p className="text-xs text-slate-500 max-w-md pt-2">
-            市场胜算是多少？我们的胜算是多少？差了多少？确信度大概几成？——点 Analyze 出完整报告。
+            What are the market odds, our odds, the gap, and how sure are we? Analyze for the full note.
           </p>
         </div>
 

@@ -69,8 +69,8 @@ export default function ScannerClient({ rows }: { rows: GapRow[] }) {
             onChange={(e) => setSort(e.target.value as GapSort)}
           >
             <option value="volume">Volume</option>
-            <option value="abs_gap">差了多少</option>
-            <option value="confidence">确信度</option>
+            <option value="abs_gap">Gap</option>
+            <option value="confidence">Confidence</option>
             <option value="closing">Closing soon</option>
             <option value="newest">Newest</option>
           </select>
@@ -98,10 +98,10 @@ export default function ScannerClient({ rows }: { rows: GapRow[] }) {
             <tr className="text-left text-[10px] uppercase tracking-wider text-slate-500">
               <th className="p-3 font-bold">Question</th>
               <th className="p-3 font-bold">Provider</th>
-              <th className="p-3 font-bold">市场胜算</th>
-              <th className="p-3 font-bold">我们的胜算</th>
-              <th className="p-3 font-bold">差了多少</th>
-              <th className="p-3 font-bold">确信度</th>
+              <th className="p-3 font-bold">Market odds</th>
+              <th className="p-3 font-bold">Our odds</th>
+              <th className="p-3 font-bold">Gap</th>
+              <th className="p-3 font-bold">Confidence</th>
               <th className="p-3 font-bold">Volume</th>
               <th className="p-3 font-bold">Closes</th>
               <th className="p-3 font-bold" />

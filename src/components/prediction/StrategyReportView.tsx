@@ -33,10 +33,10 @@ export default function StrategyReportView({ report }: { report: StrategyReport 
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {(
           [
-            ['市场胜算', `${report.marketProbability}%`, 'Polymarket 认为 YES'],
-            ['我们的胜算', `${report.agents61Probability}%`, 'Agents61 认为 YES'],
-            ['差了多少', formatGap(report.probabilityGap), gapPlain(report.probabilityGap)],
-            ['确信度', conf.short, conf.detail],
+            ['Market odds', `${report.marketProbability}%`, 'Polymarket YES'],
+            ['Our odds', `${report.agents61Probability}%`, 'Agents61 YES'],
+            ['Gap', formatGap(report.probabilityGap), gapPlain(report.probabilityGap)],
+            ['Confidence', conf.short, conf.detail],
           ] as const
         ).map(([k, v, hint]) => (
           <div key={k} className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-center">
@@ -48,14 +48,14 @@ export default function StrategyReportView({ report }: { report: StrategyReport 
       </section>
 
       <p className="text-sm text-slate-600">
-        胜算合理区间{' '}
+        Reasonable odds range{' '}
         <strong>
           {report.probabilityRange[0]}%–{report.probabilityRange[1]}%
         </strong>
         {' · '}
-        结算规则风险 <strong>{report.resolutionRisk === 'High' ? '偏高' : report.resolutionRisk === 'Low' ? '偏低' : '中等'}</strong>
+        Resolution-rule risk <strong>{report.resolutionRisk === 'High' ? 'high' : report.resolutionRisk === 'Low' ? 'low' : 'medium'}</strong>
         {' · '}
-        引擎 <strong>{report.engine === 'deepseek' ? 'Clerk 精炼' : '模板草稿'}</strong>
+        Engine <strong>{report.engine === 'deepseek' ? 'Clerk draft' : 'Template draft'}</strong>
       </p>
 
       {report.executiveSummary && (

@@ -331,11 +331,11 @@ export default function PaperTradeDesk({ rows }: { rows: GapRow[] }) {
 
   function batchPaperOpen() {
     if (mode !== 'paper') {
-      toast('批量开仓仅限 Paper（不自动 Live）');
+      toast('Batch open is paper only. It does not go Live.');
       return;
     }
     if (batchCandidates.length === 0) {
-      toast('规则下没有候选');
+      toast('No names match this rule.');
       return;
     }
     setBatchBusy(true);
@@ -373,7 +373,7 @@ export default function PaperTradeDesk({ rows }: { rows: GapRow[] }) {
       }
       writeDeskBook(next);
       setBook(next);
-      toast(`规则批量纸面：开 ${opened} · 跳过 ${skipped}`);
+      toast(`Paper batch: opened ${opened} · skipped ${skipped}`);
     } finally {
       setBatchBusy(false);
     }
@@ -617,9 +617,9 @@ export default function PaperTradeDesk({ rows }: { rows: GapRow[] }) {
               disabled={batchBusy || batchCandidates.length === 0}
               onClick={batchPaperOpen}
               className="btn-primary text-sm disabled:opacity-40"
-              title="按规则批量纸面开仓：|gap|≥3、mid 10–90、确信度非 Low、当前期限窗"
+              title="Open a paper batch from the rule: |gap|≥3, mid 10–90, confidence not Low, current horizon"
             >
-              {batchBusy ? 'Opening…' : `规则批量纸面 (${batchCandidates.length})`}
+              {batchBusy ? 'Opening…' : `Paper batch (${batchCandidates.length})`}
             </button>
             <button type="button" onClick={resetBook} className="text-xs text-slate-400 hover:text-rose-600">
               Reset desk
@@ -628,18 +628,18 @@ export default function PaperTradeDesk({ rows }: { rows: GapRow[] }) {
         ) : (
           <p className="text-xs text-slate-400">
             Live uses FAK market buys on CLOB. Deposit USDC on polymarket.com if collateral is empty.
-            批量规则只开 Paper，不自动 Live。
+            The batch rule opens paper only. It does not go Live.
           </p>
         )}
       </div>
 
       {mode === 'paper' && batchCandidates.length > 0 ? (
         <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs text-slate-600">
-          <p className="font-bold text-slate-800 mb-1">量化规则引擎（Prediction）</p>
+          <p className="font-bold text-slate-800 mb-1">Quant rule engine (Prediction)</p>
           <p>
-            |gap|≥{batchRules.minAbsGap} · mid {batchRules.minMid}–{batchRules.maxMid}% · 确信度 Medium+
-            · 期限 {horizon === 'any' ? '不限' : HORIZON_LABEL[horizon]} · 最多{' '}
-            {batchRules.maxPositions} 笔 · 每笔 ${stake}
+            |gap|≥{batchRules.minAbsGap} · mid {batchRules.minMid}–{batchRules.maxMid}% · confidence Medium+
+            · horizon {horizon === 'any' ? 'any' : HORIZON_LABEL[horizon]} · up to{' '}
+            {batchRules.maxPositions} names · ${stake} each
           </p>
           <ul className="mt-2 space-y-0.5">
             {batchCandidates.map((c) => (
@@ -654,13 +654,13 @@ export default function PaperTradeDesk({ rows }: { rows: GapRow[] }) {
       {primaryGuide ? (
         <TradeGuidePanel
           guide={primaryGuide.guide}
-          title="区块链交易指导 · 当前最佳候选"
+          title="On-chain trade guide · best current candidate"
           question={primaryGuide.row.market.question}
           onApplySide={(side) => execute(primaryGuide.row, side)}
         />
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-200 p-5 text-sm text-slate-500">
-          当前筛选下没有可指导的候选。放宽到 1–7 天或 Any，或先去 Analyze 几个盘。
+          Nothing in this filter is ready to guide. Widen to 1–7 days or Any, or Analyze a few markets first.
         </div>
       )}
 
@@ -719,7 +719,7 @@ export default function PaperTradeDesk({ rows }: { rows: GapRow[] }) {
                       <span>A61 {r.agents61Probability}%</span>
                       <span className="font-semibold text-slate-800">{formatGap(r.gap)}</span>
                       <span title={formatConfidencePlain(r.confidence).detail}>
-                        确信度 {formatConfidencePlain(r.confidence).short}
+                        Confidence {formatConfidencePlain(r.confidence).short}
                       </span>
                       <span>Model EV {fmtUsd(ev)}</span>
                       {mode === 'live' ? (

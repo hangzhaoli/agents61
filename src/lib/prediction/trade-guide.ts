@@ -40,15 +40,15 @@ export type TradeGuide = {
 
 function sizeFor(confidence: Confidence, absGap: number): { band: SizeBand; hint: string } {
   if (absGap < 3) {
-    return { band: 'skip', hint: '差距太小，先别下；继续观察或换盘。' };
+    return { band: 'skip', hint: 'The gap is too small to act on. Keep watching, or pick another market.' };
   }
   if (confidence === 'Low' || absGap < 6) {
-    return { band: 'probe', hint: '试探仓：名义大约总资金的 2%–5%（示例 $25–$50）。' };
+    return { band: 'probe', hint: 'Probe size: about 2%–5% of capital (for example $25–$50).' };
   }
   if (confidence === 'High' && absGap >= 12) {
-    return { band: 'standard', hint: '标准仓：名义大约总资金的 5%–10%（示例 $50–$100）。仍要自己设上限。' };
+    return { band: 'standard', hint: 'Standard size: about 5%–10% of capital (for example $50–$100). You still set the cap.' };
   }
-  return { band: 'trim', hint: '偏谨慎标准仓：名义大约总资金的 3%–7%（示例 $30–$70）。' };
+  return { band: 'trim', hint: 'Cautious standard size: about 3%–7% of capital (for example $30–$70).' };
 }
 
 export function buildTradeGuide(opts: {
@@ -92,78 +92,78 @@ export function buildTradeGuide(opts: {
 
   const headline =
     action === 'lean_yes'
-      ? `偏 YES：我们的胜算 ${row.agents61Probability}% > 市场 ${market.marketProbability}%`
+      ? `Lean YES: our odds ${row.agents61Probability}% are above the market ${market.marketProbability}%`
       : action === 'lean_no'
-        ? `偏 NO：我们的胜算 ${row.agents61Probability}% < 市场 ${market.marketProbability}%`
+        ? `Lean NO: our odds ${row.agents61Probability}% are below the market ${market.marketProbability}%`
         : action === 'skip'
-          ? '建议观望：信号不够或盘口太极端'
-          : '先看不急做：等确信度或差距更清楚';
+          ? 'Stand aside: the signal is thin, or the price is too extreme'
+          : 'Read first: wait until confidence or the gap is clearer';
 
   const why = `${gapPlain(gap)}。${conf.detail}`;
 
   const holdHint =
     daysLeft == null
-      ? '到期日不明，持有期难估，优先核对结算规则。'
+      ? 'No end date, so the hold is hard to size. Check the resolution rules first.'
       : daysLeft <= 0
-        ? '已到/过结算窗口，别新开；只适合核对结算。'
+        ? 'The resolution window has arrived or passed. Do not open a new position; only check settlement.'
         : daysLeft <= 3
-          ? `预计持有约 ${daysLeft} 天内看结算（短窗口）。`
+          ? `Expect to hold about ${daysLeft} day(s) into resolution (short window).`
           : daysLeft <= 7
-            ? `预计持有约 ${daysLeft} 天；比 1–3 天窗口更久，仓位宜更小。`
-            : `距结算约 ${daysLeft} 天，偏长仓；短线策略不优先。`;
+            ? `Expect to hold about ${daysLeft} days. Longer than the 1–3 day window, so size smaller.`
+            : `About ${daysLeft} days to resolution. That is a longer hold; a short-horizon desk should not lead with it.`;
 
   const doList: string[] = [
-    `核对结算文案是否和问题字面一致（Polymarket 规则页）。`,
-    `纸面先记一笔，再考虑 Live；名义参考约 $${stakeUsd}。`,
+    'Check that the resolution text matches the question (Polymarket rules).',
+    `Log it on paper before Live. Notional reference about $${stakeUsd}.`,
     side
-      ? `若执行：买 ${side}（CLOB BUY ${side} token）。`
-      : '差距不足时不要强迫方向。',
+      ? `If you act: buy ${side} (CLOB BUY ${side} token).`
+      : 'Do not force a side when the gap is too small.',
   ];
   if (daysLeft != null && daysLeft >= 1 && daysLeft <= 3) {
-    doList.push('当前落在 1–3 天窗口，适合本桌默认短持有节奏。');
+    doList.push('This sits in the 1–3 day window, which matches this desk’s default short hold.');
   }
 
   const dontList: string[] = [
-    '不要把「胜算」当成「今天必赚」。',
-    '不要在确信度低时加重仓。',
-    '不要跳过 Polygon / USDC / 授权检查直接 Live。',
+    'Do not treat a probability as a promise of profit today.',
+    'Do not size up when confidence is low.',
+    'Do not skip the Polygon, USDC, and allowance checks and go straight to Live.',
   ];
-  if (!hasClob) dontList.push('此盘缺少 CLOB token，Live 下不了，只能纸面或去 Polymarket 网页。');
-  if (market.volumeUsd < 50_000) dontList.push('成交量偏薄，滑点可能很大。');
+  if (!hasClob) dontList.push('This market has no CLOB token. Live cannot route; use paper or the Polymarket site.');
+  if (market.volumeUsd < 50_000) dontList.push('Volume is thin, so slippage can be large.');
 
   const chainChecks: ChainCheck[] = [
     {
       id: 'wallet',
-      label: '钱包已连接',
+      label: 'Wallet connected',
       ok: chain ? chain.connected : null,
-      hint: 'MetaMask 等 EOA，签名下单用。',
+      hint: 'An EOA such as MetaMask, used to sign the order.',
     },
     {
       id: 'polygon',
-      label: '网络 = Polygon (137)',
+      label: 'Network = Polygon (137)',
       ok: chain ? chain.onPolygon : null,
-      hint: 'Polymarket CLOB 在 Polygon 上结算。',
+      hint: 'The Polymarket CLOB settles on Polygon.',
     },
     {
       id: 'usdc',
-      label: '钱包有 USDC.e',
+      label: 'Wallet holds USDC.e',
       ok: chain?.usdc != null ? chain.usdc >= Math.min(stakeUsd, 10) : null,
-      hint: '抵押用 bridged USDC.e，不是随便一条链的 USDT。',
+      hint: 'Collateral is bridged USDC.e, not USDT on some other chain.',
     },
     {
       id: 'clob',
-      label: 'CLOB 抵押/授权够用',
+      label: 'CLOB balance and allowance are enough',
       ok:
         chain?.clobBal != null && chain?.clobAllow != null
           ? chain.clobBal >= Math.min(stakeUsd, 10) && chain.clobAllow > 0
           : null,
-      hint: '不够时先到 polymarket.com 入金并授权。',
+      hint: 'If not, deposit and approve on polymarket.com first.',
     },
     {
       id: 'tokens',
-      label: '本盘有 CLOB token',
+      label: 'This market has CLOB tokens',
       ok: hasClob,
-      hint: hasClob ? '可路由 Live FAK 买单。' : 'Gamma 未提供 token id。',
+      hint: hasClob ? 'A Live FAK buy can be routed.' : 'Gamma did not provide a token id.',
     },
   ];
 
@@ -185,7 +185,7 @@ export function buildTradeGuide(opts: {
     headline,
     why,
     sizeBand: action === 'skip' ? 'skip' : band,
-    sizeHint: action === 'skip' ? '本次不建议开仓。' : sizeHint,
+    sizeHint: action === 'skip' ? 'No new position on this pass.' : sizeHint,
     holdHint,
     confidenceLabel: conf.short,
     marketOdds: market.marketProbability,

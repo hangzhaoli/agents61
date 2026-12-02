@@ -1,5 +1,7 @@
 import { REPORT_PAGES, type ReportPage } from './home-finance-reports';
 
+export type { ReportPage };
+
 /** Extra industry paragraph, appended to the industry page. */
 export const INDUSTRY_MORE: Record<string, string> = {
   'aapl-compounder':

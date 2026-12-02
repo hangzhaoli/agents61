@@ -33,8 +33,8 @@ export default async function PredictionsDeskPage() {
           <div className="badge badge-primary mb-3">Trade desk · V2 · 1–3d focus</div>
           <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900">Trade desk</h1>
           <p className="mt-3 text-slate-600 leading-relaxed">
-            Structure: prediction agents → Gap → 区块链交易指导 →{' '}
-            <strong>规则批量纸面</strong> / Live. Default horizon <strong>1–3 days</strong>. Quant
+            Structure: prediction agents → Gap → on-chain trade guide →{' '}
+            <strong>paper batch</strong> / Live. Default horizon <strong>1–3 days</strong>. Quant
             Lab handles BTC/ETH paper backtests separately. Feed:{' '}
             {live ? 'live Polymarket' : 'fallback'}.
           </p>

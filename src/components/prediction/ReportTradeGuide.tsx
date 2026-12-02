@@ -22,13 +22,13 @@ export default function ReportTradeGuide({
 
   return (
     <div className="mt-6">
-      <TradeGuidePanel guide={guide} title="区块链交易指导" question={report.marketQuestion} />
+      <TradeGuidePanel guide={guide} title="On-chain trade guide" question={report.marketQuestion} />
       <p className="text-xs text-slate-500 mt-2">
-        到{' '}
+        Open the{' '}
         <a href="/predictions/desk" className="text-[#0052d9] font-semibold hover:underline">
-          交易台
+          desk
         </a>{' '}
-        可连 Polygon 钱包按指导纸面或 Live 执行。
+        to connect a Polygon wallet and run this on paper or Live.
       </p>
     </div>
   );
