@@ -2485,6 +2485,13 @@ body {
   font-size: 0.78rem;
 }
 
+.home-demo-sign {
+  margin-top: 1.1rem;
+  text-align: right;
+  font-size: 0.92rem;
+  color: #0f172a;
+}
+
 .workspace-home-ask-stage {
   position: relative;
   z-index: 2;
