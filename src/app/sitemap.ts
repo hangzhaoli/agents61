@@ -47,6 +47,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/privacy',
     '/terms',
     '/ai-disclosure',
+    '/warren-buffett-death',
+    '/berkshire-after-buffett',
+    '/brk-b-after-buffett-death',
+    '/buffett-news-research-playbook',
   ].map((path) => ({
     url: `${SITE_URL}${path}`,
     lastModified: new Date(),

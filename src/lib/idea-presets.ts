@@ -16,6 +16,24 @@ export type IdeaPreset = {
 };
 
 export const IDEA_PRESETS: IdeaPreset[] = [
+  {
+    id: 'buffett-death-research',
+    title: 'Buffett death — research the release',
+    blurb: 'December 1, 2026. What Berkshire said, what it did not say, and two kill-conditions. Not a rating.',
+    kind: 'question',
+    tags: ['Buffett', 'Berkshire', 'BRK.B'],
+    prompt:
+      'Research the Berkshire Hathaway December 1, 2026 announcement that Warren Buffett, Chairman Emeritus, died at 96. Restate only the release. Mark cause and any portfolio change as unknown unless sourced. Then: Greg Abel as CEO, Howard Buffett as Chairman, and two kill-conditions — one for “succession was already in place,” one for “culture breaks.” Research only. No buy or sell on BRK.B.',
+  },
+  {
+    id: 'buffett-playbook',
+    title: 'Buffett news playbook',
+    blurb: 'The order of work on this headline: release, filings, falsifiers. Size stays at the broker.',
+    kind: 'scan',
+    tags: ['Buffett', 'Playbook'],
+    prompt:
+      'Playbook, not a tip: how should a desk work the Warren Buffett death headline? Step through release facts (Dec 1, 2026), what filings still have to be read, and the two lazy stories to refuse. Research only.',
+  },
   ...TREND_THEMES.map((t) => ({
     id: t.id,
     title: t.title,

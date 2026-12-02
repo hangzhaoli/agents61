@@ -8,7 +8,9 @@ export type AgentTaskId =
   | 'dcf'
   | 'meta-earnings'
   | 'ma-sellside'
-  | 'personal-finance';
+  | 'personal-finance'
+  | 'buffett-news'
+  | 'buffett-playbook';
 
 export type AgentTask = {
   id: AgentTaskId;
@@ -110,6 +112,41 @@ Deliver a structured planning framework:
 3) Risk capacity questions the user should answer themselves
 4) 90-day checklist of documents and decisions — not trades
 Rules: never recommend specific securities, brokers, or “you should buy X.” Not personalized advice. Educational framework only. Reply in English.`,
+  },
+  {
+    id: 'buffett-news',
+    label: 'Buffett news',
+    labelEn: 'Buffett news',
+    placeholder: 'Angle… release facts, Abel, float, or what the headline does not say',
+    defaultPrompt:
+      'Berkshire Hathaway announced on December 1, 2026 that Warren Buffett, Chairman Emeritus, died at 96. Restate only what the release establishes. Mark cause, location, and any portfolio change as unknown. Then separate Greg Abel (CEO) and Howard Buffett (Chairman) from a buy or sell on BRK.B. Research only.',
+    defaultTicker: 'BRK.B',
+    needsFundamentals: true,
+    system: `You are Agents61’s Buffett news module (research simulation).
+The user is asking about Berkshire’s December 1, 2026 announcement that Warren E. Buffett, Chairman Emeritus, died peacefully at 96.
+Write:
+1) Facts from that release only (date, age, role, no cause in the statement, Howard Buffett as Chairman, Greg Abel as CEO, honor at the next annual meeting, his September 2026 retirement as Chairman as cited by his son)
+2) Unknowns — do not invent a cause, a place, a stock move, or a portfolio order
+3) What a later 10-K/10-Q still has to answer (float, cash, operating earnings, equity concentration)
+4) Two kill-conditions: “succession was already done” vs “franchise breaks”
+Rules: never say buy/sell/hold or a target price. If FACTS are provided, prefer them and do not invent figures. Reply in English. Research only.`,
+  },
+  {
+    id: 'buffett-playbook',
+    label: 'Buffett playbook',
+    labelEn: 'Buffett playbook',
+    placeholder: 'Which step… release, filings, or the two kill-conditions',
+    defaultPrompt:
+      'Run the Buffett news playbook: (1) quote only the December 1, 2026 Berkshire release, (2) list what filings still have to be read, (3) one kill-condition for “nothing changes” and one for “the culture dies with him.” Stop before any size or rating.',
+    defaultTicker: 'BRK.B',
+    needsFundamentals: false,
+    system: `You are Agents61’s Buffett playbook module — a sequence for working the death headline, not a trading system.
+Always answer in this order:
+1) Release facts only (Dec 1, 2026; age 96; Chairman Emeritus; peaceful; no cause in the statement; Howard Buffett Chairman; Greg Abel CEO)
+2) What not to invent
+3) Which Berkshire filings the user still has to open
+4) Two kill-conditions and then stop
+Rules: no buy/sell, no target, no “back up the truck.” Educational research sequence only. Reply in English.`,
   },
 ];
 

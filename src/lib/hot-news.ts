@@ -19,6 +19,28 @@ export { newsPromptFromHeadline };
 
 export const HOT_NEWS_FALLBACK: HotNewsItem[] = [
   {
+    id: 'news-buffett-death',
+    title: 'Warren Buffett has died — what did Berkshire actually say?',
+    blurb: 'December 1, 2026 release. Age 96. No cause in the statement. Succession before any tape call.',
+    tags: ['Buffett', 'Berkshire', 'BRK.B'],
+    prompt: newsPromptFromHeadline(
+      'Berkshire Hathaway says Warren Buffett, Chairman Emeritus, died on December 1, 2026 at 96',
+      'What does the company release actually establish — and what must stay marked unknown (cause, portfolio changes)? Separate Greg Abel as CEO and Howard Buffett as Chairman from a buy or sell on BRK.B.'
+    ),
+    source: 'Berkshire release',
+  },
+  {
+    id: 'news-buffett-playbook',
+    title: 'Buffett headline playbook — release, then falsifiers',
+    blurb: 'How to use this news: quote the release, split the man from the machine, write two kill-conditions. Not a trade ticket.',
+    tags: ['Buffett', 'Playbook', 'News'],
+    prompt: newsPromptFromHeadline(
+      'Playbook for the Warren Buffett death headline',
+      'Walk the order: (1) restate only the December 1, 2026 Berkshire facts, (2) what was already handed to Greg Abel before this week, (3) one kill-condition for “nothing changes” and one for “the franchise breaks.” No buy or sell.'
+    ),
+    source: 'Desk playbook',
+  },
+  {
     id: 'news-anthropic-outlook',
     title: 'Anthropic’s next chapter — what would falsify it?',
     blurb: 'Public signals only. Growth narrative vs competition and compute cost.',
