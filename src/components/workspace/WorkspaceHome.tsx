@@ -17,6 +17,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import HomeFinanceDemos from '@/components/workspace/HomeFinanceDemos';
 import PaywallModal from '@/components/workspace/PaywallModal';
 import type { SuggestSelection } from '@/components/workspace/DeskModuleSuggest';
 import DeskThread, { type DeskResultPanel } from '@/components/workspace/DeskThread';
@@ -232,6 +233,20 @@ export default function WorkspaceHome({
       setAskTouched(true);
       setTypingDemo(false);
       setDraft(nextDraft);
+    }
+  }
+
+  function useDemoPrompt(prompt: string) {
+    typingRef.current.cancelled = true;
+    setAskTouched(true);
+    setTypingDemo(false);
+    setSelection('home');
+    setResultPanel('report');
+    setDraft(prompt);
+    setResult(null);
+    setError(null);
+    if (typeof document !== 'undefined') {
+      document.getElementById('workspace-home-ask')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 
@@ -581,6 +596,8 @@ export default function WorkspaceHome({
             </div>
           </form>
         </div>
+
+        <HomeFinanceDemos onTry={useDemoPrompt} />
 
         <p className="mt-4 text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
           61 of history&apos;s sharpest investing minds, alive in AI — built to help you make more
