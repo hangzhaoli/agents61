@@ -43,6 +43,15 @@ export type IndependentBrief = {
 
 export type MetricRow = { label: string; value: string; hint?: string };
 
+export type DeskNoteSection = { heading: string; paragraphs: string[] };
+
+/** Free-form note. Headings come from the question, not a fixed memo template. */
+export type DeskNote = {
+  title: string;
+  kicker: string;
+  sections: DeskNoteSection[];
+};
+
 export type Assembly = {
   plan: PlanId;
   seatCount: number;
@@ -63,6 +72,8 @@ export type Assembly = {
   underwriteFrame?: UnderwriteFrame;
   decisionHelp?: string;
   clerkEngine?: BriefEngine;
+  /** Flexible document opened from the ask. Absent on older runs. */
+  note?: DeskNote;
 };
 
 const STANCE_ORDER: BriefStance[] = ['constructive', 'cautious', 'skeptical', 'inconclusive'];

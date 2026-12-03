@@ -1,9 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Briefcase, Lock, Pencil, X } from 'lucide-react';
+import { Briefcase, FileText, Lock, Pencil, X } from 'lucide-react';
+import { thinkingLines } from '@/components/workspace/AskThinkingHarness';
+import { noteFromProse, noteFromRun } from '@/lib/desk-note';
 import MasterAvatar from '@/components/masters/MasterAvatar';
 import PaywallModal from '@/components/workspace/PaywallModal';
 import { getMasterBySlug } from '@/lib/masters';
@@ -150,6 +153,7 @@ export default function DeskThread({
             ? 'chat'
             : 'report';
   const [notesOpen, setNotesOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
@@ -211,6 +215,7 @@ export default function DeskThread({
     autoConfirmed.current = true;
     setPhase('streaming');
     setNotesOpen(false);
+    setNoteOpen(false);
     try {
       const run = await fetch('/api/desk/convene', {
         method: 'POST',
@@ -314,6 +319,134 @@ export default function DeskThread({
     if (skipPaywall || phase !== 'done' || !question) return;
     persistTrialUsed();
   }, [phase, skipPaywall, question]);
+
+  const liveNote = useMemo(() => {
+    if (phase !== 'done') return null;
+    if (specialist?.content) {
+      return noteFromProse(specialist.label || question, specialist.content);
+    }
+    if (assembly) return noteFromRun(assembly, briefs);
+    return null;
+  }, [phase, specialist, assembly, briefs, question]);
+
+  useEffect(() => {
+    if (!noteOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNoteOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [noteOpen]);
+
+  if (embedded) {
+    const trace = question ? thinkingLines(question, 'sent').slice(0, -1) : [];
+    return (
+      <>
+        <div className="home-ask-run">
+          {trace.length > 0 ? (
+            <div className="home-ask-trace" aria-live="polite">
+              {trace.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+              <p>
+                {liveNote
+                  ? 'The bench finished. The note is in this same desk — open it.'
+                  : 'A top bench is researching and working this for you.'}
+              </p>
+            </div>
+          ) : null}
+
+          {running && effectivePanel === 'report' && openBriefs.length > 0 ? (
+            <div className="home-ask-seats">
+              {openBriefs.map((b) => {
+                const m = getMasterBySlug(b.slug);
+                return m ? (
+                  <span key={b.slug} title={b.nameEn} className="inline-flex">
+                    <MasterAvatar master={m} size="xxs" />
+                  </span>
+                ) : null;
+              })}
+              <span>
+                Writing the note
+                {seatTotal > 0 ? ` · ${openBriefs.length} / ${seatTotal}` : ''}
+              </span>
+            </div>
+          ) : null}
+
+          {error ? <p className="home-ask-run-error">{error}</p> : null}
+
+          {blocked && !liveNote ? (
+            <p className="home-ask-run-error">
+              That free task is used. Unlock Analyst to Send again.
+            </p>
+          ) : null}
+
+          {liveNote ? (
+            <button type="button" className="home-ask-doc" onClick={() => setNoteOpen(true)}>
+              <FileText className="h-4 w-4 shrink-0" strokeWidth={2} />
+              <span>
+                <span className="home-ask-doc-kicker">Note ready</span>
+                <span className="home-ask-doc-title">{liveNote.title}</span>
+              </span>
+            </button>
+          ) : null}
+        </div>
+        {noteOpen && liveNote
+          ? createPortal(
+              <div className="home-demo-modal" role="dialog" aria-modal="true" aria-label={liveNote.title}>
+                <button
+                  type="button"
+                  className="home-demo-backdrop"
+                  aria-label="Close note"
+                  onClick={() => setNoteOpen(false)}
+                />
+                <div className="home-demo-report">
+                  <div className="home-demo-report-bar">
+                    <h2>{liveNote.title}</h2>
+                    <button
+                      type="button"
+                      className="home-demo-x"
+                      aria-label="Close note"
+                      onClick={() => setNoteOpen(false)}
+                    >
+                      <X className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  </div>
+                  <div className="home-demo-report-body home-demo-report-paper">
+                    <article className="home-doc">
+                      <header className="home-doc-cover">
+                        <h2>{liveNote.title}</h2>
+                        <p className="home-doc-sub">{liveNote.kicker}</p>
+                      </header>
+                      {liveNote.sections.map((section, index) => (
+                        <section key={`${section.heading}-${index}`} className="home-doc-section">
+                          <h3>{section.heading}</h3>
+                          {section.paragraphs.map((paragraph, paragraphIndex) => (
+                            <p key={`${index}-${paragraphIndex}`}>{paragraph}</p>
+                          ))}
+                        </section>
+                      ))}
+                      <p className="home-demo-sign">Research only. Not a rating. Not a buy button.</p>
+                    </article>
+                  </div>
+                </div>
+              </div>,
+              document.body,
+            )
+          : null}
+        <PaywallModal
+          open={paywallOpen}
+          remainingCount={0}
+          onClose={closePaywall}
+        />
+      </>
+    );
+  }
 
   return (
     <>
@@ -464,7 +597,9 @@ export default function DeskThread({
                   ? ` ${openBriefs.length} / ${seatTotal}`
                   : ''}
               </div>
-              {modelNote ? <p className="text-[11px] text-slate-400 mt-1">{modelNote}</p> : null}
+              <p className="text-[11px] text-slate-400 mt-1">
+                A top bench is researching and working this for you.
+              </p>
             </div>
           )}
 
@@ -551,7 +686,6 @@ export default function DeskThread({
                   <div className="text-xs font-bold tracking-widest text-[#0052d9] mb-2">
                     RESEARCH REPORT
                   </div>
-                  {modelNote && <p className="text-[11px] text-slate-400 mb-2">{modelNote}</p>}
                   <h3 className="text-base font-extrabold text-slate-900 mb-3">
                     {ticker ? `${ticker} · committee memo` : 'Committee memo'}
                   </h3>

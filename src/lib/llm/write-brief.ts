@@ -363,7 +363,7 @@ export async function writeLlmBrief(opts: WriteBriefOpts): Promise<WrittenBrief>
         '  "wouldChangeMind": "one crisp falsifier with a measurable trigger",',
         '  "underwriteFrame": "worth_further_homework|pass_for_now|insufficient_facts"',
         '}',
-        'English only. Cite FACTS. If a number is absent, say "not on file." Do not invent news headlines. When a NEWS LAYER block is present you may cite it, attributed as unverified news — never merge it into FACTS numbers.',
+        'Write in the same language as the user question. Cite FACTS. If a number is absent, say it is not on file. Do not invent news headlines. When a NEWS LAYER block is present you may cite it, attributed as unverified news — never merge it into FACTS numbers.',
         'Forbidden: "you should buy/sell", target prices as orders, calendar tips ("buy Monday"), averaging other seats. You may state method-implied horizons (e.g. decade hold test) and entry/exit *conditions* as research discipline.',
       ]
         .filter(Boolean)

@@ -16,13 +16,13 @@ import {
   type UnderwriteFrame,
 } from '@/lib/llm/report-standard';
 import { newsBlock, type NewsDigest } from '@/lib/llm/news-scan';
-import type { Assembly, IndependentBrief } from '@/lib/research';
+import type { Assembly, DeskNote, IndependentBrief } from '@/lib/research';
 
 function briefDigest(briefs: IndependentBrief[]): string {
   return briefs
     .map(
       (b) =>
-        `[${b.nameEn} · ${b.group} · ${b.stance}]\nTest: ${b.looksAt}\nThesis: ${b.thesis}\nFinding: ${b.finding.slice(0, 900)}\nFalsifier: ${b.wouldChangeMind}`
+        `[${b.nameEn} · ${b.group} · ${b.stance}]\nTest: ${b.looksAt}\nThesis: ${b.thesis}\nFinding: ${b.finding.slice(0, 1600)}\nFalsifier: ${b.wouldChangeMind}`
     )
     .join('\n\n');
 }
@@ -62,6 +62,36 @@ function factsLine(facts: Fundamentals): string {
   return rows.length ? rows.join(' · ') : 'No filing facts on this run.';
 }
 
+const BANNED_HEADING =
+  /^(agreements?|splits?|executive summary|data workbook|open questions|underwrite|committee memo|research report)\b/i;
+
+function parseNote(raw: unknown, question: string): DeskNote | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const title = scrub(String(obj.title ?? '')).slice(0, 160);
+  const kicker = scrub(String(obj.kicker ?? '')).slice(0, 240);
+  const sections = (Array.isArray(obj.sections) ? obj.sections : [])
+    .map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      const row = item as Record<string, unknown>;
+      const heading = scrub(String(row.heading ?? '')).slice(0, 140);
+      const paragraphs = (Array.isArray(row.paragraphs) ? row.paragraphs : [])
+        .map((p) => scrub(String(p)))
+        .filter((p) => p.length >= 40)
+        .slice(0, 4);
+      if (!heading || BANNED_HEADING.test(heading) || paragraphs.length < 2) return null;
+      return { heading, paragraphs };
+    })
+    .filter((s): s is DeskNote['sections'][number] => Boolean(s))
+    .slice(0, 7);
+  if (title.length < 8 || BANNED_HEADING.test(title) || sections.length < 4) return undefined;
+  return {
+    title,
+    kicker: kicker || `Research note on ${question.slice(0, 80)}. Not a rating.`,
+    sections,
+  };
+}
+
 function mapFrame(raw: unknown): UnderwriteFrame {
   const s = String(raw ?? '')
     .toLowerCase()
@@ -93,13 +123,25 @@ export async function enrichAssemblyWithClerk(
     '',
     'Reply ONLY with JSON (no markdown fences):',
     '{',
-    '  "executiveSummary": "4-7 sentences. Name the fight, cite numbers, state the split, end with underwrite frame in plain English. No buy/sell language.",',
+    '  "executiveSummary": "4-7 sentences in the same language as QUESTION. Name the fight, cite numbers, state the split, end with the underwrite frame in prose. No buy/sell language.",',
     '  "dataHighlights": ["3-6 bullets with concrete numbers from FACTS or briefs"],',
     '  "openQuestions": ["3-5 bullets: next verification steps a serious analyst would run"],',
     '  "underwriteFrame": "worth_further_homework|pass_for_now|split_needs_user_judgment|insufficient_facts",',
     '  "decisionHelp": "1-2 sentences: what has to be true to size homework capital vs walk away"',
+    '  "note": {',
+    '    "title": "a specific title taken from this question. Never Committee memo, Research report, or Executive summary.",',
+    '    "kicker": "one sentence: research only, not a rating",',
+    '    "sections": [',
+    '      { "heading": "a claim or question this user actually asked", "paragraphs": ["2-4 sentences", "2-4 sentences", "2-4 sentences"] }',
+    '    ]',
+    '  }',
     '}',
-    'English only. Research simulation — not investment advice. Do not invent facts outside FACTS/briefs. A NEWS LAYER block, when present, is unverified web news — cite it as "news layer reports", never as filing fact.',
+    'The note is the document the user opens. It is not a template.',
+    'Write 5 to 7 sections. Each section has 3 or 4 paragraphs. Each paragraph gives a reason: mechanism, who pays, what a filing would have to show, or what would make that page wrong.',
+    'Name every heading from THIS question. Never use Agreements, Splits, Data workbook, Open questions, Underwrite frame, or Executive summary.',
+    'Do not repeat one point under a new heading. Do not invent GAAP figures, prices, or ratings. If a number is not in FACTS or the briefs, say it is not on file.',
+    'Write the note in the same language as QUESTION.',
+    'Research simulation — not investment advice. A NEWS LAYER block, when present, is unverified web news — cite it as news layer, never as filing fact.',
   ].join('\n');
 
   const user = [
@@ -124,12 +166,13 @@ export async function enrichAssemblyWithClerk(
       ],
       thinking: true,
       effort: 'high',
-      timeoutMs: 75_000,
-      maxTokens: 1800,
+      timeoutMs: 90_000,
+      maxTokens: 4200,
     });
     const obj = extractJson(content) as Record<string, unknown>;
     const executiveSummary = scrub(String(obj.executiveSummary ?? ''));
-    if (!executiveSummary || executiveSummary.length < 100) throw new Error('Summary too short');
+    const note = parseNote(obj.note, base.question);
+    if (executiveSummary.length < 80 && !note) throw new Error('Summary too short');
 
     const dataHighlights = (Array.isArray(obj.dataHighlights) ? obj.dataHighlights : [])
       .map((x) => scrub(String(x)))
@@ -144,13 +187,14 @@ export async function enrichAssemblyWithClerk(
 
     return {
       ...base,
-      executiveSummary,
+      executiveSummary: executiveSummary.length >= 80 ? executiveSummary : base.executiveSummary,
       dataHighlights,
       openQuestions,
       underwriteFrame,
       decisionHelp: decisionHelp || undefined,
       clerkEngine: model,
-      clerkNote: `${base.clerkNote} Clerk frame: ${underwriteLabel(underwriteFrame)}. DeepSeek V4-Pro — not a buy rating.`,
+      note,
+      clerkNote: `${base.clerkNote} Clerk frame: ${underwriteLabel(underwriteFrame)}. Research only — not a rating.`,
     };
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'Clerk LLM failed';

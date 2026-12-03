@@ -534,7 +534,7 @@ export default function WorkspaceHome({
               disabled={running || attachBusy}
             />
 
-            {askTouched && !typingDemo && (draft.trim() || mastersQ || running) ? (
+            {askTouched && !typingDemo && !mastersQ && (draft.trim() || running) ? (
               <AskThinkingHarness
                 draft={(mastersQ || draft).trim()}
                 phase={mastersQ || running ? 'sent' : 'draft'}

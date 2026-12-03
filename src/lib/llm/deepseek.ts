@@ -27,12 +27,12 @@ export function deskModelBanner(): { live: boolean; modelNote: string } {
     return {
       live: true,
       modelNote:
-        'DeepSeek V4 — Flash for cards, Pro with thinking for debate and verdict. A seat that times out falls back to its methodology card.',
+        'A top bench is researching and working this for you. A seat that times out falls back to its own method.',
     };
   }
   return {
     live: false,
-    modelNote: 'Methodology cards only — live DeepSeek is not configured on this desk.',
+    modelNote: 'Methodology cards only — live Agents61 AI is not configured on this desk.',
   };
 }
 
