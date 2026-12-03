@@ -449,7 +449,7 @@ export default function DeskThread({
             </p>
           )}
 
-          {question && (
+          {question && !embedded && (
             <div className="flex justify-end">
               <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#0052d9] text-white px-4 py-2.5 text-sm leading-relaxed">
                 {question}

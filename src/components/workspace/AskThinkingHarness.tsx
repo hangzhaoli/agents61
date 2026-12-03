@@ -2,31 +2,55 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-function frameOf(q: string) {
-  if (/invert/i.test(q)) return 'Inversion. Name the kill-condition before the cheer.';
-  if (/dcf|wacc|sensitiv/i.test(q)) return 'Valuation skeleton. Keep every assumption on the page.';
-  if (/earn|print|quarter/i.test(q)) return 'Earnings split. Do not average the print into one sentence.';
-  if (/comp|versus|\bvs\b|peer/i.test(q)) return 'Comps. Say why the set is one industry, or throw a name out.';
-  if (/buffett|berkshire|brk/i.test(q)) return 'Berkshire release. Known versus unknown. Do not fill the blanks.';
-  if (/fed|rate|oil|capex/i.test(q)) return 'News desk. Separate the headline from the industry that has to absorb it.';
-  return 'Industry first, then where this company sits inside it.';
+function clip(text: string, max = 120) {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  return `${flat.slice(0, max - 1).trim()}…`;
+}
+
+function jobFrom(q: string) {
+  if (/invert|kill-condition|falsif/i.test(q)) {
+    return 'This is an inversion. The first thing written is the fact that breaks the story, not the upside.';
+  }
+  if (/dcf|wacc|valuation|multiple|price/i.test(q)) {
+    return 'This is a valuation ask. Each driver stays labeled as a fact or an assumption. No single target.';
+  }
+  if (/comp|versus|\bvs\b|peer/i.test(q)) {
+    return 'This is a comparison. The set has to be one industry, or a name comes off the page.';
+  }
+  if (/news chat|headline|anthropic|openai|fed|capex/i.test(q)) {
+    return 'This is a news question. Split what the headline says from what an investor can actually underwrite.';
+  }
+  if (/ten-year|10-year|hold|compound/i.test(q)) {
+    return 'This is a long-hold ask. The note has to say what must stay true for that many years.';
+  }
+  if (/earn|quarter|print/i.test(q)) {
+    return 'This is an earnings ask. Keep the print in pieces. Do not average it into one sentence.';
+  }
+  return 'Reading it as research: what has to be true, and what would make that note wrong.';
 }
 
 export function thinkingLines(raw: string, phase: 'draft' | 'sent') {
-  const q = raw.trim();
+  const q = raw.trim().replace(/\s+/g, ' ');
+  if (!q) return ['No sentence yet. The desk waits for the ask.'];
   const tickers = [...new Set(q.match(/\b[A-Z]{1,5}(?:\.[A-Z])?\b/g) ?? [])].slice(0, 4);
+  const withoutNames = q.replace(/\b[A-Z]{1,5}(?:\.[A-Z])?\b/g, '').replace(/\s+/g, ' ').trim();
   const lines = [
-    'Reading the ask as a research job, not a trade.',
-    tickers.length ? `Names on the page: ${tickers.join(', ')}.` : 'No ticker yet. Stay with the question.',
-    frameOf(q),
-    'Match a master whose method fits that frame. The note gets their sign-off.',
+    `Read the sentence: ${clip(q, 140)}`,
+    tickers.length
+      ? `Names pulled out of it: ${tickers.join(', ')}. Those are the subjects, not a buy list.`
+      : 'No ticker in the sentence. The question itself is the subject.',
+    jobFrom(q),
   ];
-  if (phase === 'sent') {
-    lines.push(q ? `Ask locked: ${q.slice(0, 110)}${q.length > 110 ? '…' : ''}` : 'Ask locked from the attached materials.');
-    lines.push('Opening the desk. Masters write. This is not a rating.');
-  } else {
-    lines.push('Still with you. Send when this is the question you want written.');
+  if (withoutNames.length > 18 && withoutNames.length + 8 < q.length) {
+    lines.push(`The part that still has to be answered in prose: ${clip(withoutNames, 110)}`);
   }
+  lines.push('A master whose method fits that job writes the note, and signs it. Not a rating.');
+  lines.push(
+    phase === 'sent'
+      ? 'Ask is locked on that wording. The desk is writing now.'
+      : 'Still editing. Send when this is the question you want written.'
+  );
   return lines;
 }
 

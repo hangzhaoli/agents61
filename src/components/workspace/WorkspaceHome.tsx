@@ -457,7 +457,8 @@ export default function WorkspaceHome({
         </p>
 
         <div className="workspace-home-ask-stage">
-          <form id="workspace-home-ask" onSubmit={onSubmit} className="workspace-home-ask">
+          <div className="workspace-home-ask">
+          <form id="workspace-home-ask" onSubmit={onSubmit}>
             {selection !== 'home' ? (
               <div className="workspace-home-ctx-row">
                 <span className="workspace-home-ctx-chip">
@@ -526,8 +527,11 @@ export default function WorkspaceHome({
               disabled={running || attachBusy}
             />
 
-            {askTouched && !typingDemo && draft.trim() && !mastersQ && !running ? (
-              <AskThinkingHarness draft={draft} phase="draft" />
+            {askTouched && !typingDemo && (draft.trim() || mastersQ || running) ? (
+              <AskThinkingHarness
+                draft={(mastersQ || draft).trim()}
+                phase={mastersQ || running ? 'sent' : 'draft'}
+              />
             ) : null}
 
             {attachments.length ? (
@@ -606,13 +610,60 @@ export default function WorkspaceHome({
               </button>
             </div>
           </form>
-        </div>
 
-        {mastersQ || running ? (
-          <div className="workspace-home-harness-slot">
-            <AskThinkingHarness draft={mastersQ || draft} phase="sent" />
+          {mastersQ ? (
+            <div className="workspace-home-inline-desk">
+              <DeskThread
+                key={`${mastersQ.slice(0, 80)}:${resultPanel}`}
+                plan={plan}
+                skipPaywall={skipPaywall}
+                trialUsed={trialUsed}
+                initialQuestion={mastersQ}
+                embedded
+                panel={resultPanel}
+                seatCap={resultPanel === 'chat' ? 3 : null}
+              />
+            </div>
+          ) : null}
+
+          {result ? (
+            <div className="workspace-agent-result">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Agent result{result.ticker ? ` · ${result.ticker}` : ''}
+                  </div>
+                  <div className="text-sm font-bold text-slate-900">{result.label}</div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs"
+                    onClick={() =>
+                      goMasters(
+                        `${result.labelEn}${result.ticker ? ` for ${result.ticker}` : ''}: review this agent draft and write isolated notes.\n\n${result.content.slice(0, 1200)}`
+                      )
+                    }
+                  >
+                    Research on this
+                  </button>
+                  <button
+                    type="button"
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-800"
+                    onClick={() => setResult(null)}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+              <pre className="workspace-agent-result-body">{result.content}</pre>
+              <p className="mt-3 text-[11px] text-slate-400">
+                {result.disclaimer} · model {result.model}
+              </p>
+            </div>
+          ) : null}
           </div>
-        ) : null}
+        </div>
 
         <HomeFinanceDemos onTry={useDemoPrompt} onPrompt={stagePrompt} />
 
@@ -664,58 +715,6 @@ export default function WorkspaceHome({
         </div>
 
         {error ? <p className="mt-3 text-sm text-red-600 text-center">{error}</p> : null}
-
-        {mastersQ ? (
-          <div className="workspace-home-inline-desk mt-6 text-left">
-            <DeskThread
-              key={`${mastersQ.slice(0, 80)}:${resultPanel}`}
-              plan={plan}
-              skipPaywall={skipPaywall}
-              trialUsed={trialUsed}
-              initialQuestion={mastersQ}
-              embedded
-              panel={resultPanel}
-              seatCap={resultPanel === 'chat' ? 3 : null}
-            />
-          </div>
-        ) : null}
-
-        {result ? (
-          <div className="workspace-agent-result">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Agent result{result.ticker ? ` · ${result.ticker}` : ''}
-                </div>
-                <div className="text-sm font-bold text-slate-900">{result.label}</div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className="btn-secondary text-xs"
-                  onClick={() =>
-                    goMasters(
-                      `${result.labelEn}${result.ticker ? ` for ${result.ticker}` : ''}: review this agent draft and write isolated notes.\n\n${result.content.slice(0, 1200)}`
-                    )
-                  }
-                >
-                  Research on this
-                </button>
-                <button
-                  type="button"
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-                  onClick={() => setResult(null)}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </div>
-            <pre className="workspace-agent-result-body">{result.content}</pre>
-            <p className="mt-3 text-[11px] text-slate-400">
-              {result.disclaimer} · model {result.model}
-            </p>
-          </div>
-        ) : null}
 
         {selection === 'home' ? (
           <div className="mt-4 flex flex-wrap justify-center gap-2">

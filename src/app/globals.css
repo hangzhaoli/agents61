@@ -3273,13 +3273,16 @@ body {
 }
 
 .workspace-home-inline-desk {
-  max-width: 760px;
-  margin-left: auto;
-  margin-right: auto;
+  margin-top: 0.85rem;
+  text-align: left;
 }
 
-.desk-thread-embedded.chrome-frame {
+.workspace-home-ask .desk-thread-embedded.chrome-frame {
+  margin-top: 0;
+  padding: 0;
+  background: transparent;
   box-shadow: none;
+  border-radius: 1rem;
 }
 
 .workspace-home-pills {
