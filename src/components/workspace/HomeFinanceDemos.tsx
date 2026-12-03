@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { BarChart3, FileText, Newspaper, Scale, X } from 'lucide-react';
 import { DemoCover, type ChartKind, type CoverKind } from './home-finance-charts';
 import HomeFinanceDocument from './HomeFinanceDocument';
@@ -499,11 +500,16 @@ export default function HomeFinanceDemos({
 
   useEffect(() => {
     if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpenId(null);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open]);
 
   return (
@@ -558,34 +564,37 @@ export default function HomeFinanceDemos({
         </div>
       ) : null}
 
-      {open ? (
-        <div className="home-demo-modal" role="dialog" aria-modal="true" aria-label={open.title}>
-          <button type="button" className="home-demo-backdrop" aria-label="Close report" onClick={() => setOpenId(null)} />
-          <div className="home-demo-report">
-            <div className="home-demo-report-bar">
-              <h2>{open.title}</h2>
-              <div className="home-demo-report-actions">
-                <button
-                  type="button"
-                  className="home-demo-try"
-                  onClick={() => {
-                    onTry(open.prompt);
-                    setOpenId(null);
-                  }}
-                >
-                  Try the same style
-                </button>
-                <button type="button" className="home-demo-x" aria-label="Close report" onClick={() => setOpenId(null)}>
-                  <X className="h-4 w-4" strokeWidth={2} />
-                </button>
+      {open
+        ? createPortal(
+            <div className="home-demo-modal" role="dialog" aria-modal="true" aria-label={open.title}>
+              <button type="button" className="home-demo-backdrop" aria-label="Close report" onClick={() => setOpenId(null)} />
+              <div className="home-demo-report">
+                <div className="home-demo-report-bar">
+                  <h2>{open.title}</h2>
+                  <div className="home-demo-report-actions">
+                    <button
+                      type="button"
+                      className="home-demo-try"
+                      onClick={() => {
+                        onTry(open.prompt);
+                        setOpenId(null);
+                      }}
+                    >
+                      Try the same style
+                    </button>
+                    <button type="button" className="home-demo-x" aria-label="Close report" onClick={() => setOpenId(null)}>
+                      <X className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  </div>
+                </div>
+                <div className="home-demo-report-body home-demo-report-paper">
+                  <HomeFinanceDocument demo={open} />
+                </div>
               </div>
-            </div>
-            <div className="home-demo-report-body home-demo-report-paper">
-              <HomeFinanceDocument demo={open} />
-            </div>
-          </div>
-        </div>
-      ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
