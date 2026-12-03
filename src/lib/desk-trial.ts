@@ -1,6 +1,7 @@
 /**
- * One unpaid plan+convene run, then a hard lock until a paid desk cookie exists.
- * Entitlement is the plan cookie — not ?plan= on the URL.
+ * One unpaid task, then a hard lock until a paid desk is confirmed.
+ * Generation APIs use signed agents61_ent (see billing/desk-access) — not forgeable PLAN_COOKIE.
+ * Cookie name is versioned so an older agents61_trial_used flag does not spend this grant.
  */
 
 import {
@@ -14,13 +15,13 @@ import {
 import { clearPredTrialUsed } from '@/lib/prediction/entitlement';
 import { isPaidPlan, parsePlan, type PaidPlanId, type PlanId } from '@/lib/tiers';
 
-export const TRIAL_COOKIE = 'agents61_trial_used';
-export const TRIAL_STORAGE_KEY = 'agents61_trial_used';
+export const TRIAL_COOKIE = 'agents61_free_task_v1';
+export const TRIAL_STORAGE_KEY = 'agents61_free_task_v1';
 export const TRIAL_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 export const TEASER_BRIEF_COUNT = 3;
 
 export const TRIAL_FORBIDDEN = {
-  error: 'Trial used — choose a desk to continue.',
+  error: 'Free task used. Unlock Analyst to ask the masters again.',
   code: 'trial_used' as const,
 };
 

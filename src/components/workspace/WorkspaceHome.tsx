@@ -35,6 +35,7 @@ import {
 } from '@/lib/idea-presets';
 import { HOT_NEWS_FALLBACK, type HotNewsItem } from '@/lib/hot-news';
 import { isNewsChatMessage } from '@/lib/desk-news-chat';
+import { persistTrialUsed, readTrialUsed } from '@/lib/desk-trial';
 import {
   HOME_TABS,
   modulesForTab,
@@ -371,6 +372,7 @@ export default function WorkspaceHome({
         setError(data.error || 'Agent task failed.');
         return;
       }
+      if (!skipPaywall) persistTrialUsed();
       setResult({
         task: data.task,
         label: data.label,
@@ -391,7 +393,7 @@ export default function WorkspaceHome({
     if (typingDemo) return;
     const full = buildAskMessage(raw);
     if (!full.trim()) return;
-    if (trialLocked) {
+    if (trialLocked || (!skipPaywall && readTrialUsed())) {
       setDraft(raw.trim());
       setPaywallOpen(true);
       return;
@@ -428,7 +430,7 @@ export default function WorkspaceHome({
       });
       return;
     }
-    if (trialLocked) {
+    if (trialLocked || (!skipPaywall && readTrialUsed())) {
       setPaywallOpen(true);
       return;
     }
@@ -455,6 +457,11 @@ export default function WorkspaceHome({
         <p className="mt-3 text-sm md:text-base text-slate-700 max-w-lg mx-auto leading-relaxed">
           Tell us the need — agents pick the right masters to answer, research, or get it done.
         </p>
+        {!skipPaywall && !trialUsed ? (
+          <p className="mt-2 text-sm font-medium text-[#0052d9] max-w-lg mx-auto leading-relaxed">
+            One free task on this desk. Send once — you get the full note. The next one needs Analyst.
+          </p>
+        ) : null}
 
         <div className="workspace-home-ask-stage">
           <div className="workspace-home-ask">

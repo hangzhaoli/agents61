@@ -127,7 +127,6 @@ export default function DeskThread({
   const [modelNote, setModelNote] = useState('');
   const [liveModel, setLiveModel] = useState<boolean | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
-  const paywallShown = useRef(false);
   const meta = PLANS[plan];
 
   const autoScan = useRef(false);
@@ -199,7 +198,11 @@ export default function DeskThread({
     message: string,
     opts?: { organic?: boolean; forceMasters?: boolean; explicitTask?: string | null }
   ) {
-    if (!message || blocked) return;
+    if (!message) return;
+    if (blocked) {
+      setPaywallOpen(true);
+      return;
+    }
     const useOrganic = opts?.organic !== false;
     resetRun();
     setOrganicRun(useOrganic);
@@ -308,13 +311,9 @@ export default function DeskThread({
   }
 
   useEffect(() => {
-    if (skipPaywall || revealed || paywallShown.current) return;
-    if (briefs.length < TEASER_BRIEF_COUNT) return;
-    paywallShown.current = true;
+    if (skipPaywall || phase !== 'done' || !question) return;
     persistTrialUsed();
-    setTeaserOn(true);
-    setPaywallOpen(true);
-  }, [briefs.length, skipPaywall, revealed]);
+  }, [phase, skipPaywall, question]);
 
   return (
     <>
@@ -353,15 +352,14 @@ export default function DeskThread({
         {blocked ? (
           <div className="mb-5 rounded-2xl border border-[#0052d9]/25 bg-blue-50/50 p-5 md:p-6">
             <div className="text-xs font-bold tracking-widest text-[#0052d9] uppercase mb-2">
-              Free trial finished
+              Free task used
             </div>
             <h3 className="text-lg font-extrabold text-slate-900">
               Unlock to ask the masters again
             </h3>
             <p className="mt-2 text-sm text-slate-600 max-w-xl">
-              Observer includes one free research run. That run is used. Upgrade to Analyst to type a
-              ticker, press Send, and get master notes again. Remaining locked notes stay closed until
-              then.
+              Every desk gets one free task, and that run is used. Upgrade to Analyst to Send again.
+              The note from the free task stays on the page.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => setPaywallOpen(true)} className="btn-primary text-sm">
