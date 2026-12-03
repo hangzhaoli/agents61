@@ -152,10 +152,7 @@ export const REPORT_MORE: Record<string, ReportPage[]> = {
 };
 
 export function pagesFor(id: string, take: number): ReportPage[] {
-  const base = (REPORT_PAGES[id] ?? []).map((page, index) => {
-    if (index !== 1 || !INDUSTRY_MORE[id]) return page;
-    return { ...page, paragraphs: [...page.paragraphs, INDUSTRY_MORE[id]] };
-  });
+  const base = REPORT_PAGES[id] ?? [];
   const all = [...base, ...(REPORT_MORE[id] ?? [])];
   if (take >= all.length) return all;
   const figure = all.findIndex((page) => page.figure);

@@ -1,5 +1,6 @@
 import { FinanceChart, type ChartKind } from './home-finance-charts';
 import { pagesFor, type ReportPage } from './home-finance-report-more';
+import DemoCloserRead from './DemoCloserRead';
 
 type Point = { label: string; value: number };
 type LayoutKind = 'dossier' | 'memo' | 'brief' | 'ledger' | 'dialogue';
@@ -76,6 +77,7 @@ export default function HomeFinanceDocument({ demo }: { demo: DemoDoc }) {
           </section>
         ) : null}
         <Prose pages={rest} chart={demo.chart} points={demo.points} unit={demo.unit} figure={demo.figure} />
+        <DemoCloserRead id={demo.id} title={demo.title} prompt={demo.prompt} />
         <p className="home-demo-sign">{signed}</p>
       </article>
     );
@@ -102,6 +104,7 @@ export default function HomeFinanceDocument({ demo }: { demo: DemoDoc }) {
             ) : null}
           </section>
         ))}
+        <DemoCloserRead id={demo.id} title={demo.title} prompt={demo.prompt} />
         <p className="home-demo-sign">{signed}</p>
       </article>
     );
@@ -135,6 +138,7 @@ export default function HomeFinanceDocument({ demo }: { demo: DemoDoc }) {
           <FinanceChart points={demo.points} kind={demo.chart} tall unit={demo.unit} />
         </section>
         <Prose pages={pages.filter((page) => !page.figure)} chart={demo.chart} points={demo.points} unit={demo.unit} figure={demo.figure} />
+        <DemoCloserRead id={demo.id} title={demo.title} prompt={demo.prompt} />
         <p className="home-demo-sign">{signed}</p>
       </article>
     );
@@ -149,6 +153,7 @@ export default function HomeFinanceDocument({ demo }: { demo: DemoDoc }) {
           <p className="home-doc-sub">{demo.prompt}</p>
         </header>
         <Prose pages={pages} chart={demo.chart} points={demo.points} unit={demo.unit} figure={demo.figure} />
+        <DemoCloserRead id={demo.id} title={demo.title} prompt={demo.prompt} />
         <p className="home-demo-sign">{signed}</p>
       </article>
     );
@@ -170,6 +175,7 @@ export default function HomeFinanceDocument({ demo }: { demo: DemoDoc }) {
         ) : null}
       </header>
       <Prose pages={pages} chart={demo.chart} points={demo.points} unit={demo.unit} figure={demo.figure} />
+      <DemoCloserRead id={demo.id} title={demo.title} prompt={demo.prompt} />
       <p className="home-demo-sign">{signed}</p>
     </article>
   );

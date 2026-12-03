@@ -2798,6 +2798,17 @@ body {
   border-bottom: 1px solid #f1f5f9;
 }
 
+.home-doc-closer {
+  background: #f8fafc;
+}
+
+.home-doc-closer-kicker {
+  margin: 0 0 0.65rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #64748b;
+}
+
 .home-doc-running {
   margin: 0 0 0.45rem;
   font-size: 0.68rem;
