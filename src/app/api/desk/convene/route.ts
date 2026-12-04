@@ -28,6 +28,8 @@ import {
   type AgentTask,
 } from '@/lib/agent-tasks';
 import { detectSpecialistTask } from '@/lib/desk-harness';
+import { isLifeTask, masterSlugFromText } from '@/lib/desk-skills';
+import { getPersona } from '@/lib/personas';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -61,6 +63,7 @@ export async function POST(request: Request) {
     replyStyle?: 'research' | 'news-chat';
     organic?: boolean;
     task?: string;
+    master?: string;
     forceMasters?: boolean;
   } = {};
   try {
@@ -73,6 +76,7 @@ export async function POST(request: Request) {
       replyStyle?: 'research' | 'news-chat';
       organic?: boolean;
       task?: string;
+      master?: string;
       forceMasters?: boolean;
     };
   } catch {
@@ -102,7 +106,7 @@ export async function POST(request: Request) {
       : null;
 
   if (detectedTask) {
-    return streamSpecialistTask(detectedTask, message, plan);
+    return streamSpecialistTask(detectedTask, message, plan, body.master);
   }
 
   const seatCap =
@@ -256,7 +260,35 @@ export async function POST(request: Request) {
   });
 }
 
-function streamSpecialistTask(task: AgentTask, rawMessage: string, plan: string): Response {
+function masterVoice(taskId: string, hint: string | undefined, message: string): string {
+  if (!isLifeTask(taskId)) return '';
+  const slug =
+    masterSlugFromText(message) ||
+    (hint ? masterSlugFromText(`Master: ${hint}`) || getMasterBySlug(hint)?.slug : null) ||
+    'warren-buffett';
+  const master = getMasterBySlug(slug);
+  if (!master) return '';
+  const persona = getPersona(master.slug);
+  const voice = persona?.voice ?? master.methodology;
+  return `
+
+NAMED MASTER
+Answer only as the public research persona of ${master.nameEn} (${master.nameCn}).
+Role: ${master.role}.
+Method: ${master.methodology}.
+A sentence they are known for: ${master.quote}
+Voice: ${voice}
+This is a life question, not a stock committee. Do not turn it into a buy memo.
+If the user named a different person in the blanks, the Master line wins.
+Sign the note with this name.`;
+}
+
+function streamSpecialistTask(
+  task: AgentTask,
+  rawMessage: string,
+  plan: string,
+  masterHint?: string
+): Response {
   const banner = deskModelBanner();
   const message = rawMessage.slice(0, 4000) || task.defaultPrompt;
   const ticker = tickerForTask(task, message);
@@ -334,7 +366,7 @@ function streamSpecialistTask(task: AgentTask, rawMessage: string, plan: string)
             maxTokens: 2800,
             temperature: 0.3,
             messages: [
-              { role: 'system', content: task.system },
+              { role: 'system', content: `${task.system}${masterVoice(task.id, masterHint, message)}` },
               { role: 'user', content: userContent },
             ],
           });

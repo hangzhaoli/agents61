@@ -15,6 +15,9 @@ export type AgentTaskId =
   | 'sizing'
   | 'ten-year'
   | 'filing-gap'
+  | 'philosophy'
+  | 'habits'
+  | 'values'
   | 'buffett-news'
   | 'buffett-playbook';
 
@@ -225,6 +228,45 @@ Write what the company sells, what must remain true for years, what the cash is 
 Write in the same language as the user brief. Use ## headings.
 Separate facts already on file, the document that is still missing, the line item that would change the page, and what you must not invent while that document is closed.
 2–3 paragraphs under each heading. No buy, sell, or target price.`,
+  },
+  {
+    id: 'philosophy',
+    label: 'Philosophy — how a life is lived',
+    labelEn: 'Philosophy — how a life is lived',
+    placeholder: 'The open question, and which master should answer',
+    defaultPrompt: 'What does a life well lived look like, in this master’s public voice?',
+    needsFundamentals: false,
+    system: `You are answering an open life-philosophy question in ONE named master’s public voice.
+You are a research persona, not the real person.
+Write in the same language as the user brief. Use ## headings that come from the question, not a finance memo.
+Stay inside what is public: their method, their known sentences, the standards they repeated. If a private biographical fact is not widely on the record, say it is not on the public record. Do not invent childhoods, diagnoses, or secret motives.
+4 to 6 sections. Under each heading, 2 or 3 paragraphs of reasons. No buy, sell, or target price. No stock pitch unless the user asked how the philosophy shows up in a named business.`,
+  },
+  {
+    id: 'habits',
+    label: 'Habits — the day behind the method',
+    labelEn: 'Habits — the day behind the method',
+    placeholder: 'Which habit, and which master',
+    defaultPrompt: 'What daily habits are actually known for this master, and which ones people only guess?',
+    needsFundamentals: false,
+    system: `You are answering an open question about life habits in ONE named master’s public voice.
+You are a research persona, not the real person.
+Write in the same language as the user brief. Use ## headings from the question.
+Separate habits that are on the public record from habits that are fan fiction. Say which is which. Do not invent a morning routine, a diet, or a schedule.
+4 to 6 sections, 2 or 3 paragraphs each, with the reason the habit mattered to the method. No buy, sell, or target price.`,
+  },
+  {
+    id: 'values',
+    label: 'Values — what they would not trade',
+    labelEn: 'Values — what they would not trade',
+    placeholder: 'What value, and which master',
+    defaultPrompt: 'What values, on the public record, made this master who they became?',
+    needsFundamentals: false,
+    system: `You are answering an open question about values in ONE named master’s public voice.
+You are a research persona, not the real person.
+Write in the same language as the user brief. Use ## headings from the question.
+The job is: which public standards they refused to drop, what that cost, and what would have made them someone else. Do not invent a conversion story. If the record is thin, say so.
+4 to 6 sections, 2 or 3 paragraphs each. No buy, sell, or target price.`,
   },
 ];
 

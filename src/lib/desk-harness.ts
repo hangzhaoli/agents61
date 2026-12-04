@@ -86,6 +86,15 @@ export function detectSpecialistTask(
   if (/\b(ten[- ]year|compounder|moat|owner earnings)\b|十年|护城河|长期持有/i.test(q)) {
     return agentTaskById('ten-year');
   }
+  if (/人生哲学|如何生活|philosophy of life/i.test(q)) {
+    return agentTaskById('philosophy');
+  }
+  if (/生活习惯|日常习惯|daily habit/i.test(q)) {
+    return agentTaskById('habits');
+  }
+  if (/价值观|who they became|what they refused/i.test(q)) {
+    return agentTaskById('values');
+  }
   return null;
 }
 

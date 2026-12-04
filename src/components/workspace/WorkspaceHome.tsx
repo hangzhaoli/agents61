@@ -29,7 +29,13 @@ import {
   type AgentTaskId,
 } from '@/lib/agent-tasks';
 import { assignDeskTask } from '@/lib/desk-harness';
-import { DESK_SKILLS, type DeskSkill } from '@/lib/desk-skills';
+import {
+  DESK_SKILLS,
+  isLifeTask,
+  masterSlugFromText,
+  withMasterLine,
+  type DeskSkill,
+} from '@/lib/desk-skills';
 import {
   filterIdeaPresets,
   type IdeaKindFilter,
@@ -109,7 +115,9 @@ export default function WorkspaceHome({
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [skillTask, setSkillTask] = useState<AgentTaskId | null>(initialTask);
+  const [skillMaster, setSkillMaster] = useState('warren-buffett');
   const [runTask, setRunTask] = useState<AgentTaskId | null>(initialTask);
+  const [runMaster, setRunMaster] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TaskResult | null>(null);
@@ -412,7 +420,11 @@ export default function WorkspaceHome({
           : 'report');
     setResultPanel(nextPanel);
     setResult(null);
-    setRunTask(assignDeskTask(raw, skillTask)?.id ?? null);
+    const assigned = assignDeskTask(raw, skillTask);
+    setRunTask(assigned?.id ?? null);
+    setRunMaster(
+      isLifeTask(assigned?.id) ? masterSlugFromText(raw) || skillMaster : null
+    );
     setMastersQ(full);
   }
 
@@ -420,9 +432,14 @@ export default function WorkspaceHome({
     stopTypingDemo('');
     setSkillTask(skill.task);
     setSelection('home');
-    setDraft(skill.template);
+    setDraft(skill.life ? withMasterLine(skill.template, skillMaster) : skill.template);
     setSkillsOpen(false);
     setAskTouched(true);
+  }
+
+  function onLifeMaster(slug: string) {
+    setSkillMaster(slug);
+    setDraft((prev) => withMasterLine(prev, slug));
   }
 
   function onSubmit(e: FormEvent) {
@@ -621,14 +638,31 @@ export default function WorkspaceHome({
                     <Plus className="h-4 w-4" strokeWidth={2} />
                   )}
                 </button>
+                {skillTask && isLifeTask(skillTask) ? (
+                  <select
+                    className="home-master-pick"
+                    aria-label="Which master answers"
+                    value={skillMaster}
+                    disabled={running}
+                    onChange={(e) => onLifeMaster(e.target.value)}
+                  >
+                    {MASTERS.map((master) => (
+                      <option key={master.slug} value={master.slug}>
+                        {master.nameEn}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
                 <span className="text-xs hidden sm:inline font-medium truncate">
                   {attachBusy
                     ? 'Reading materials…'
-                    : skillTask
-                      ? `${agentTaskById(skillTask)?.labelEn ?? 'Skill'} · fill the blanks, then Send`
-                      : attachments.length
-                        ? `${attachments.length} file${attachments.length > 1 ? 's' : ''} · masters will analyze`
-                        : 'Skills · or Send'}
+                    : skillTask && isLifeTask(skillTask)
+                      ? `${getMasterBySlug(skillMaster)?.nameEn ?? 'Master'} answers · fill the question, then Send`
+                      : skillTask
+                        ? `${agentTaskById(skillTask)?.labelEn ?? 'Skill'} · fill the blanks, then Send`
+                        : attachments.length
+                          ? `${attachments.length} file${attachments.length > 1 ? 's' : ''} · masters will analyze`
+                          : 'Skills · or Send'}
                 </span>
               </div>
               <button
@@ -666,13 +700,14 @@ export default function WorkspaceHome({
           {mastersQ ? (
             <div className="workspace-home-inline-desk">
               <DeskThread
-                key={`${mastersQ.slice(0, 80)}:${resultPanel}:${runTask ?? ''}`}
+                key={`${mastersQ.slice(0, 80)}:${resultPanel}:${runTask ?? ''}:${runMaster ?? ''}`}
                 plan={plan}
                 skipPaywall={skipPaywall}
                 trialUsed={trialUsed}
                 initialQuestion={mastersQ}
                 embedded
                 task={runTask}
+                master={runMaster}
                 panel={resultPanel}
                 seatCap={resultPanel === 'chat' ? 3 : null}
               />

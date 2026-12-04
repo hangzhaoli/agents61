@@ -18,6 +18,9 @@ const SHORT: Record<AgentTaskId, string> = {
   sizing: 'Sizing',
   'ten-year': 'Ten-year',
   'filing-gap': 'Filing',
+  philosophy: 'Philosophy',
+  habits: 'Habits',
+  values: 'Values',
   'buffett-news': 'Buffett',
   'buffett-playbook': 'Playbook',
 };

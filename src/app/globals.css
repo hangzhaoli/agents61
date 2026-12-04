@@ -3082,6 +3082,20 @@ body {
   color: #475569;
 }
 
+.home-master-pick {
+  height: 2rem;
+  max-width: 11rem;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #fff;
+  color: #0f172a;
+  font-size: 0.72rem;
+  font-weight: 650;
+  padding: 0 0.45rem;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 .workspace-home-ask-plus {
   display: inline-flex;
   width: 2rem;

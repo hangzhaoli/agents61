@@ -90,6 +90,7 @@ export default function DeskThread({
   seatCap = null,
   panel = 'auto',
   task = null,
+  master = null,
 }: {
   plan: PlanId;
   skipPaywall?: boolean;
@@ -107,6 +108,8 @@ export default function DeskThread({
   panel?: DeskResultPanel;
   /** Specialist job id (comps, dcf, …) when the question should produce a work product first. */
   task?: string | null;
+  /** Named master for an open life question. */
+  master?: string | null;
 }) {
   const params = useSearchParams();
   const qFromUrl = (params.get('q') ?? '').trim();
@@ -229,6 +232,7 @@ export default function DeskThread({
           seatCap: seatCap ?? undefined,
           organic: useOrganic,
           task: opts?.explicitTask ?? task ?? (taskFromUrl || undefined),
+          master: master || undefined,
           forceMasters: opts?.forceMasters ?? undefined,
           replyStyle: panel === 'chat' ? 'news-chat' : 'research',
         }),
@@ -360,7 +364,10 @@ export default function DeskThread({
                   : 'A top bench is researching and working this for you.'}
               </p>
               {task ? (
-                <p>Assigned task: {agentTaskById(task)?.label ?? task}.</p>
+                <p>
+                  Assigned task: {agentTaskById(task)?.label ?? task}
+                  {master ? ` · ${getMasterBySlug(master)?.nameEn ?? master}` : ''}.
+                </p>
               ) : null}
             </div>
           ) : null}

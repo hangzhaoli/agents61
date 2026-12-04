@@ -1,4 +1,5 @@
 import type { AgentTaskId } from '@/lib/agent-tasks';
+import { MASTERS } from '@/lib/masters';
 
 export type DeskSkill = {
   id: string;
@@ -6,7 +7,18 @@ export type DeskSkill = {
   name: string;
   job: string;
   template: string;
+  /** Open life question answered by one chosen master. */
+  life?: boolean;
 };
+
+const LIFE_MASTER = 'warren-buffett';
+
+function lifeTemplate(task: string, prompt: string): string {
+  return `Task: ${task}
+Master: ${LIFE_MASTER}
+
+${prompt}`;
+}
 
 /** Ten jobs. Each card fills the ask with blanks. Send assigns that task. */
 export const DESK_SKILLS: DeskSkill[] = [
@@ -130,7 +142,67 @@ Document you already have:
 Document you do not have:
 The line that would change the page:`,
   },
+  {
+    id: 'philosophy',
+    task: 'philosophy',
+    name: 'Philosophy',
+    life: true,
+    job: 'How a life should be lived. Pick one master. They answer in their public voice.',
+    template: lifeTemplate(
+      'philosophy',
+      `Open question:
+What in your own life this should touch:`
+    ),
+  },
+  {
+    id: 'habits',
+    task: 'habits',
+    name: 'Habits',
+    life: true,
+    job: 'The day behind the method. Known habits only, not a made-up routine.',
+    template: lifeTemplate(
+      'habits',
+      `Habit you want examined:
+What you hope it explains:`
+    ),
+  },
+  {
+    id: 'values',
+    task: 'values',
+    name: 'Values',
+    life: true,
+    job: 'What they would not trade. The public record of how they became who they are.',
+    template: lifeTemplate(
+      'values',
+      `Value you want named:
+What “who they became” means in your question:`
+    ),
+  },
 ];
+
+export function isLifeTask(task: string | null | undefined): boolean {
+  return task === 'philosophy' || task === 'habits' || task === 'values';
+}
+
+export function masterSlugFromText(message: string): string | null {
+  const line = message.match(/^Master:\s*(.+)$/im);
+  if (!line) return null;
+  const raw = line[1].trim();
+  const lower = raw.toLowerCase();
+  const bySlug = MASTERS.find((master) => master.slug === lower);
+  if (bySlug) return bySlug.slug;
+  const byName = MASTERS.find(
+    (master) => master.nameEn.toLowerCase() === lower || master.nameCn === raw
+  );
+  return byName?.slug ?? null;
+}
+
+export function withMasterLine(template: string, slug: string): string {
+  if (/^Master:\s*.+$/im.test(template)) {
+    return template.replace(/^Master:\s*.+$/im, `Master: ${slug}`);
+  }
+  return `Master: ${slug}\n${template}`;
+}
 
 export function skillById(id: string | null | undefined): DeskSkill | null {
   return DESK_SKILLS.find((skill) => skill.id === id) ?? null;
