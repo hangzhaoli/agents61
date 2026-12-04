@@ -9,9 +9,15 @@ export type SuggestSelection = 'home' | AgentTaskId;
 const SHORT: Record<AgentTaskId, string> = {
   comps: 'Comps',
   dcf: 'DCF',
-  'meta-earnings': 'Earnings',
+  earnings: 'Earnings',
+  'meta-earnings': 'Meta',
   'ma-sellside': 'M&A',
-  'personal-finance': 'Planning',
+  'personal-finance': 'Household',
+  invert: 'Invert',
+  headline: 'Headline',
+  sizing: 'Sizing',
+  'ten-year': 'Ten-year',
+  'filing-gap': 'Filing',
   'buffett-news': 'Buffett',
   'buffett-playbook': 'Playbook',
 };

@@ -28,6 +28,8 @@ import {
   parseAgentTaskId,
   type AgentTaskId,
 } from '@/lib/agent-tasks';
+import { assignDeskTask } from '@/lib/desk-harness';
+import { DESK_SKILLS, type DeskSkill } from '@/lib/desk-skills';
 import {
   filterIdeaPresets,
   type IdeaKindFilter,
@@ -105,6 +107,9 @@ export default function WorkspaceHome({
   const [ideaQuery, setIdeaQuery] = useState('');
   const [ideaKind, setIdeaKind] = useState<IdeaKindFilter>('all');
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [skillsOpen, setSkillsOpen] = useState(false);
+  const [skillTask, setSkillTask] = useState<AgentTaskId | null>(initialTask);
+  const [runTask, setRunTask] = useState<AgentTaskId | null>(initialTask);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<TaskResult | null>(null);
@@ -407,7 +412,17 @@ export default function WorkspaceHome({
           : 'report');
     setResultPanel(nextPanel);
     setResult(null);
+    setRunTask(assignDeskTask(raw, skillTask)?.id ?? null);
     setMastersQ(full);
+  }
+
+  function pickSkill(skill: DeskSkill) {
+    stopTypingDemo('');
+    setSkillTask(skill.task);
+    setSelection('home');
+    setDraft(skill.template);
+    setSkillsOpen(false);
+    setAskTouched(true);
   }
 
   function onSubmit(e: FormEvent) {
@@ -577,6 +592,20 @@ export default function WorkspaceHome({
                 />
                 <button
                   type="button"
+                  className={`home-skills-toggle ${skillsOpen ? 'home-skills-toggle-on' : ''}`}
+                  aria-label="Skills"
+                  aria-expanded={skillsOpen}
+                  title="Skills"
+                  disabled={running}
+                  onClick={() => {
+                    stopTypingDemo(draft);
+                    setSkillsOpen((open) => !open);
+                  }}
+                >
+                  Skills
+                </button>
+                <button
+                  type="button"
                   className="workspace-home-ask-plus"
                   aria-label="Attach Excel, PDF, or PPTX"
                   title="Attach Excel / PDF / PPTX"
@@ -595,11 +624,11 @@ export default function WorkspaceHome({
                 <span className="text-xs hidden sm:inline font-medium truncate">
                   {attachBusy
                     ? 'Reading materials…'
-                    : attachments.length
-                      ? `${attachments.length} file${attachments.length > 1 ? 's' : ''} · masters will analyze`
-                      : activeTask
-                        ? 'Send runs this agent job · + attaches materials'
-                        : 'Send · + Excel / PDF / PPTX'}
+                    : skillTask
+                      ? `${agentTaskById(skillTask)?.labelEn ?? 'Skill'} · fill the blanks, then Send`
+                      : attachments.length
+                        ? `${attachments.length} file${attachments.length > 1 ? 's' : ''} · masters will analyze`
+                        : 'Skills · or Send'}
                 </span>
               </div>
               <button
@@ -616,17 +645,34 @@ export default function WorkspaceHome({
                 Send
               </button>
             </div>
+            {skillsOpen ? (
+              <div className="home-skills" role="listbox" aria-label="Skills">
+                {DESK_SKILLS.map((skill) => (
+                  <button
+                    key={skill.id}
+                    type="button"
+                    role="option"
+                    className={`home-skills-card ${skillTask === skill.task ? 'home-skills-card-on' : ''}`}
+                    onClick={() => pickSkill(skill)}
+                  >
+                    <span className="home-skills-name">{skill.name}</span>
+                    <span className="home-skills-job">{skill.job}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </form>
 
           {mastersQ ? (
             <div className="workspace-home-inline-desk">
               <DeskThread
-                key={`${mastersQ.slice(0, 80)}:${resultPanel}`}
+                key={`${mastersQ.slice(0, 80)}:${resultPanel}:${runTask ?? ''}`}
                 plan={plan}
                 skipPaywall={skipPaywall}
                 trialUsed={trialUsed}
                 initialQuestion={mastersQ}
                 embedded
+                task={runTask}
                 panel={resultPanel}
                 seatCap={resultPanel === 'chat' ? 3 : null}
               />

@@ -6,9 +6,15 @@
 export type AgentTaskId =
   | 'comps'
   | 'dcf'
+  | 'earnings'
   | 'meta-earnings'
   | 'ma-sellside'
   | 'personal-finance'
+  | 'invert'
+  | 'headline'
+  | 'sizing'
+  | 'ten-year'
+  | 'filing-gap'
   | 'buffett-news'
   | 'buffett-playbook';
 
@@ -42,7 +48,7 @@ Deliver a sell-side-style comparable company analysis:
 2) Peer table (revenue growth, margins, ROE/leverage when known, P/E P/S P/B when known — mark missing as n/a, never invent)
 3) Multiple dispersion and what drives it
 4) What would falsify the peer set
-Rules: never say buy/sell/overweight/target price as advice. Label every figure as filing/quote-backed or assumption. Reply in English. Research only.`,
+Rules: never say buy/sell/overweight/target price as advice. Label every figure as filing/quote-backed or assumption. Write in the same language as the user brief. Research only.`,
   },
   {
     id: 'dcf',
@@ -60,7 +66,7 @@ Produce a transparent discounted-cash-flow skeleton:
 3) WACC components and terminal growth — each as an assumption, not a fact
 4) Sensitivity grid (WACC × terminal or growth × margin)
 5) What would break the model
-Rules: never output a single “fair value = buy below X” as advice. Show ranges and drivers. Mark invented inputs as ASSUMPTION. Prefer filing-backed starting points when FACTS are provided. Reply in English. Research only.`,
+Rules: never output a single “fair value = buy below X” as advice. Show ranges and drivers. Mark invented inputs as ASSUMPTION. Prefer filing-backed starting points when FACTS are provided. Write in the same language as the user brief. Research only.`,
   },
   {
     id: 'meta-earnings',
@@ -78,7 +84,7 @@ Write an earnings digest:
 3) Margin and opex tells
 4) Guidance / capital intensity tells
 5) Open questions for a research committee (no averaged buy score)
-Rules: never say buy/sell. Do not invent quarterly numbers not in FACTS. Reply in English. Research only.`,
+Rules: never say buy/sell. Do not invent quarterly numbers not in FACTS. Write in the same language as the user brief. Research only.`,
   },
   {
     id: 'ma-sellside',
@@ -95,7 +101,7 @@ Produce banker-style process materials:
 3) Buyer universe (strategic vs sponsor) with rationale — not a ranked “call these first” sales list framed as advice
 4) Process timeline and workstreams
 5) Diligence Q list and value bridges (qualitative)
-Rules: fictional or hypothetical unless a real ticker is given. Never recommend executing a sale. No buy/sell advice on public names. Reply in English. Research / education only.`,
+Rules: fictional or hypothetical unless a real ticker is given. Never recommend executing a sale. No buy/sell advice on public names. Write in the same language as the user brief. Research / education only.`,
   },
   {
     id: 'personal-finance',
@@ -111,7 +117,7 @@ Deliver a structured planning framework:
 2) Account types map (taxable vs tax-advantaged) without product pitches
 3) Risk capacity questions the user should answer themselves
 4) 90-day checklist of documents and decisions — not trades
-Rules: never recommend specific securities, brokers, or “you should buy X.” Not personalized advice. Educational framework only. Reply in English.`,
+Rules: never recommend specific securities, brokers, or “you should buy X.” Not personalized advice. Educational framework only. Write in the same language as the user brief.`,
   },
   {
     id: 'buffett-news',
@@ -129,7 +135,7 @@ Write:
 2) Unknowns — do not invent a cause, a place, a stock move, or a portfolio order
 3) What a later 10-K/10-Q still has to answer (float, cash, operating earnings, equity concentration)
 4) Two kill-conditions: “succession was already done” vs “franchise breaks”
-Rules: never say buy/sell/hold or a target price. If FACTS are provided, prefer them and do not invent figures. Reply in English. Research only.`,
+Rules: never say buy/sell/hold or a target price. If FACTS are provided, prefer them and do not invent figures. Write in the same language as the user brief. Research only.`,
   },
   {
     id: 'buffett-playbook',
@@ -146,7 +152,79 @@ Always answer in this order:
 2) What not to invent
 3) Which Berkshire filings the user still has to open
 4) Two kill-conditions and then stop
-Rules: no buy/sell, no target, no “back up the truck.” Educational research sequence only. Reply in English.`,
+Rules: no buy/sell, no target, no “back up the truck.” Educational research sequence only. Write in the same language as the user brief.`,
+  },
+  {
+    id: 'earnings',
+    label: 'Earnings — what the print proves',
+    labelEn: 'Earnings — what the print proves',
+    placeholder: 'Company and which line in the print matters',
+    defaultPrompt: 'Read the latest earnings print. Separate what it proves from what it does not.',
+    needsFundamentals: true,
+    system: `You are Agents61’s earnings agent (research simulation).
+Write in the same language as the user brief. Use ## headings taken from this print, not a fixed memo template.
+Cover: what the print actually shows, which line is doing the work, what is still missing from the filing, and what would make this read wrong.
+2–3 paragraphs under each heading, each with a reason. Never say buy, sell, or a target price. If a number is not in FACTS, say it is not on file.`,
+  },
+  {
+    id: 'invert',
+    label: 'Invert — what kills the story',
+    labelEn: 'Invert — what kills the story',
+    placeholder: 'Name and the story you want broken',
+    defaultPrompt: 'Invert the story. Write the fact that would kill it before any upside.',
+    needsFundamentals: true,
+    system: `You are Agents61’s inversion agent (research simulation).
+Write in the same language as the user brief. Use ## headings that are kill-conditions, not Agreements or Splits.
+Start from how the story dies. Name the mechanism, who would have to be wrong, and the filing line that would show it.
+2–3 paragraphs under each heading. No buy, sell, or target price. Do not invent GAAP figures.`,
+  },
+  {
+    id: 'headline',
+    label: 'Headline — what you can underwrite',
+    labelEn: 'Headline — what you can underwrite',
+    placeholder: 'Paste the headline or the claim',
+    defaultPrompt: 'Split what the headline says from what an investor can actually underwrite.',
+    needsFundamentals: false,
+    system: `You are Agents61’s headline agent (research simulation).
+Write in the same language as the user brief. Use ## headings.
+Separate the claim in the headline, the fact that would have to be true, what is not in any filing yet, and what would make the headline a bad research page.
+2–3 paragraphs under each heading. No buy, sell, or target price. Do not invent a price move.`,
+  },
+  {
+    id: 'sizing',
+    label: 'Sizing — what this sum can do',
+    labelEn: 'Sizing — what this sum can do',
+    placeholder: 'Amount and what it is supposed to do',
+    defaultPrompt: 'Say what this sum of money can and cannot underwrite. No order.',
+    needsFundamentals: false,
+    system: `You are Agents61’s sizing agent (research simulation).
+Write in the same language as the user brief. Use ## headings.
+The job is the stated sum: what question it can pay to answer, what it cannot buy, what has to be true before size, and what would make the sum the wrong tool.
+2–3 paragraphs under each heading. Never tell the user to buy or sell. No target price. No broker ticket.`,
+  },
+  {
+    id: 'ten-year',
+    label: 'Ten-year — what must stay true',
+    labelEn: 'Ten-year — what must stay true',
+    placeholder: 'Name and the hold you have in mind',
+    defaultPrompt: 'What must stay true for a multi-year hold, and what breaks it.',
+    needsFundamentals: true,
+    system: `You are Agents61’s long-hold agent (research simulation).
+Write in the same language as the user brief. Use ## headings drawn from the business, not a template.
+Write what the company sells, what must remain true for years, what the cash is actually from, and the fact that ends the hold thesis.
+2–3 paragraphs under each heading, with reasons. No buy, sell, or target price. If a number is not in FACTS, say it is not on file.`,
+  },
+  {
+    id: 'filing-gap',
+    label: 'Filing — what is still missing',
+    labelEn: 'Filing — what is still missing',
+    placeholder: 'Name and which document you have or do not have',
+    defaultPrompt: 'List what is on file and what a serious read still has to open.',
+    needsFundamentals: true,
+    system: `You are Agents61’s filing agent (research simulation).
+Write in the same language as the user brief. Use ## headings.
+Separate facts already on file, the document that is still missing, the line item that would change the page, and what you must not invent while that document is closed.
+2–3 paragraphs under each heading. No buy, sell, or target price.`,
   },
 ];
 

@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation';
 import { Briefcase, FileText, Lock, Pencil, X } from 'lucide-react';
 import { thinkingLines } from '@/components/workspace/AskThinkingHarness';
 import { noteFromProse, noteFromRun } from '@/lib/desk-note';
+import { agentTaskById } from '@/lib/agent-tasks';
 import MasterAvatar from '@/components/masters/MasterAvatar';
 import PaywallModal from '@/components/workspace/PaywallModal';
 import { getMasterBySlug } from '@/lib/masters';
@@ -358,6 +359,9 @@ export default function DeskThread({
                   ? 'The bench finished. The note is in this same desk — open it.'
                   : 'A top bench is researching and working this for you.'}
               </p>
+              {task ? (
+                <p>Assigned task: {agentTaskById(task)?.label ?? task}.</p>
+              ) : null}
             </div>
           ) : null}
 

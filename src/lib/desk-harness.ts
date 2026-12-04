@@ -33,31 +33,65 @@ export function detectSpecialistTask(
   const q = message.trim();
   if (!q) return null;
 
-  if (/\b(dcf|discounted cash[- ]?flow|wacc|terminal growth|fcf bridge|intrinsic value model)\b/i.test(q)) {
+  const tagged = q.match(/^\s*task:\s*([a-z0-9-]+)/i);
+  if (tagged) {
+    const fromTag = agentTaskById(tagged[1]);
+    if (fromTag) return fromTag;
+  }
+
+  if (/巴菲特.*(去世|逝世)|伯克希尔.*去世|chairman emeritus died|buffett.*died/i.test(q)) {
+    return agentTaskById('buffett-playbook');
+  }
+  if (/巴菲特|伯克希尔|buffett|berkshire/i.test(q) && /新闻|头条|发布|headline|news/i.test(q)) {
+    return agentTaskById('buffett-news');
+  }
+  if (/\b(dcf|wacc|fcf bridge|terminal growth)\b|折现|自由现金流模型|现金流折现/i.test(q)) {
     return agentTaskById('dcf');
   }
   if (
-    /\b(comparable company|trading comps|peer multiples|peer table|comps table|ev\/ebitda|peer valuation)\b/i.test(
-      q
-    ) ||
+    /\b(comps|comparable company|peer multiples|peer table|ev\/ebitda)\b/i.test(q) ||
+    /可比公司|同行比较|对标|同业/.test(q) ||
     /\bcompare\s+[A-Z]{1,5}\s+(?:vs\.?|versus|and)\s+[A-Z]{1,5}\b/.test(q)
   ) {
     return agentTaskById('comps');
   }
-  if (/\b(sell[- ]side|cim\b|teaser outline|m&a process|buyer universe)\b/i.test(q)) {
+  if (/\b(sell[- ]side|cim\b|teaser outline|m&a process|buyer universe)\b|并购|买方|卖给谁/i.test(q)) {
     return agentTaskById('ma-sellside');
   }
   if (
-    /\b(emergency fund|mortgage|401k|roth ira|household budget|personal finance|tax[- ]advantaged account)\b/i.test(
+    /\b(emergency fund|mortgage|401k|roth ira|household budget|personal finance)\b|房贷|应急金|家庭现金流|工资结余/i.test(
       q
     )
   ) {
     return agentTaskById('personal-finance');
   }
-  if (/\bmeta\b/i.test(q) && /\b(earnings|10-q|quarter|print|reality labs)\b/i.test(q)) {
+  if (/仓位|怎么投|多少钱能|万美|万块|这笔钱|position size|how much can/i.test(q)) {
+    return agentTaskById('sizing');
+  }
+  if (/\bmeta\b/i.test(q) && /\b(earnings|10-q|quarter|print|reality labs)\b|财报|业绩/.test(q)) {
     return agentTaskById('meta-earnings');
   }
+  if (/\b(earnings|10-q|quarterly print)\b|财报|季报|业绩说明/i.test(q)) {
+    return agentTaskById('earnings');
+  }
+  if (/\b(invert|falsif|red[- ]?team)\b|推翻|证伪|杀死这个|做空逻辑/i.test(q)) {
+    return agentTaskById('invert');
+  }
+  if (/\b(headline|news chat)\b|头条|这条新闻|新闻称/i.test(q)) {
+    return agentTaskById('headline');
+  }
+  if (/\b(10-k|10-q|filing)\b|披露|年报里|文件里没有|还没读/i.test(q)) {
+    return agentTaskById('filing-gap');
+  }
+  if (/\b(ten[- ]year|compounder|moat|owner earnings)\b|十年|护城河|长期持有/i.test(q)) {
+    return agentTaskById('ten-year');
+  }
   return null;
+}
+
+/** Read the sentence first. A picked skill is only the fallback. */
+export function assignDeskTask(message: string, hinted?: AgentTaskId | null): AgentTask | null {
+  return detectSpecialistTask(message) ?? (hinted ? agentTaskById(hinted) : null);
 }
 
 const AFFINITY_PODS: {

@@ -3019,6 +3019,69 @@ body {
     0 0 0 3px rgba(0, 82, 217, 0.1);
 }
 
+.home-skills-toggle {
+  display: inline-flex;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #e8eaee;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  padding: 0 0.7rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.home-skills-toggle-on,
+.home-skills-toggle:hover:not(:disabled) {
+  border-color: rgba(0, 82, 217, 0.35);
+  color: #0052d9;
+  background: #eff6ff;
+}
+
+.home-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+}
+
+.home-skills-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  text-align: left;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #fff;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.home-skills-card:hover,
+.home-skills-card-on {
+  border-color: rgba(0, 82, 217, 0.4);
+  background: #f8fbff;
+}
+
+.home-skills-name {
+  font-size: 0.75rem;
+  font-weight: 750;
+  color: #0052d9;
+}
+
+.home-skills-job {
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: #475569;
+}
+
 .workspace-home-ask-plus {
   display: inline-flex;
   width: 2rem;
