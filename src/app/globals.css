@@ -3403,9 +3403,23 @@ body {
   margin: 0 0 0.45rem;
 }
 
-.home-ask-trace p:last-child {
+.home-ask-trace p:last-of-type {
   margin-bottom: 0;
   color: #93c5fd;
+}
+
+.home-ask-trace .home-ask-seats {
+  margin-top: 0.65rem;
+  color: #cbd5e1;
+}
+
+.home-ask-trace .home-ask-run-error {
+  margin-top: 0.65rem;
+  color: #fecaca;
+}
+
+.home-ask-trace .home-ask-doc {
+  margin-top: 0.75rem;
 }
 
 .home-ask-seats {

@@ -11,136 +11,77 @@ export type DeskSkill = {
   life?: boolean;
 };
 
-const LIFE_MASTER = 'warren-buffett';
-
-function lifeTemplate(task: string, prompt: string): string {
-  return `Task: ${task}
-Master: ${LIFE_MASTER}
-
-${prompt}`;
-}
-
-/** Ten jobs. Each card fills the ask with blanks. Send assigns that task. */
+/** Each card fills the ask with a sentence a person would actually say. Send assigns that task. */
 export const DESK_SKILLS: DeskSkill[] = [
   {
     id: 'comps',
     task: 'comps',
     name: 'Comps',
     job: 'Peer table. You name the company and who is allowed to sit next to it.',
-    template: `Task: comps
-
-Company:
-Peers:
-What has to stay in the same business:
-Who does not belong in the set:`,
+    template: `Compare [company] with [the peers you allow]. Keep it to the same business: [what has to match]. Leave out [who does not belong].`,
   },
   {
     id: 'dcf',
     task: 'dcf',
     name: 'DCF',
     job: 'Cash-flow skeleton. You mark which lines are facts and which are assumptions.',
-    template: `Task: dcf
-
-Company:
-Years to lay out:
-What you are willing to assume:
-What you refuse to assume:`,
+    template: `Do a DCF for [company] over [how many] years. I am willing to assume [what]. I refuse to assume [what].`,
   },
   {
     id: 'earnings',
     task: 'earnings',
     name: 'Earnings',
     job: 'The print. You say which line matters and what it does not prove.',
-    template: `Task: earnings
-
-Company:
-Which line in the print:
-What you think it proves:
-What it still does not prove:`,
+    template: `Read the earnings for [company]. The line I care about is [which line]. I think it shows [what]. It still does not prove [what].`,
   },
   {
     id: 'ma',
     task: 'ma-sellside',
     name: 'M&A',
     job: 'Process and buyers. You name the asset and who would actually pay.',
-    template: `Task: ma-sellside
-
-Asset or company:
-Who could pay:
-What a buyer has to believe:
-What would stop a process:`,
+    template: `If we sold [company or asset], who would actually pay? A buyer has to believe [what]. The sale stops if [what].`,
   },
   {
     id: 'household',
     task: 'personal-finance',
     name: 'Household',
     job: 'Cash, debt, and time. No ticker required. You fill the constraint.',
-    template: `Task: personal-finance
-
-Household constraint:
-Debt or mortgage:
-Cash you cannot lose:
-Horizon:`,
+    template: `This is a household, not a stock. What is tight is [the constraint]. We owe [the mortgage or other debt]. Cash we cannot lose is [amount]. We are planning for [how long].`,
   },
   {
     id: 'invert',
     task: 'invert',
     name: 'Invert',
     job: 'Kill the story first. You write the fact that would make the page wrong.',
-    template: `Task: invert
-
-Name:
-The story in one line:
-The fact that would kill it:
-Where that fact would show up:`,
+    template: `Invert [name]. The story is [one sentence]. The fact that would kill it is [fact], and it would show up in [where].`,
   },
   {
     id: 'headline',
     task: 'headline',
     name: 'Headline',
     job: 'News versus what you can underwrite. Paste the claim.',
-    template: `Task: headline
-
-Headline or claim:
-What would have to be true:
-What is not in a filing yet:
-What would make this a bad page:`,
+    template: `The headline says [paste the claim]. For that to be real, [what has to be true]. A filing does not show [what] yet. This is a bad page if [what].`,
   },
   {
     id: 'sizing',
     task: 'sizing',
     name: 'Sizing',
     job: 'A stated sum. You say what that money can and cannot do.',
-    template: `Task: sizing
-
-Amount:
-What you want it to do:
-What it must not be used for:
-What has to be true before size:`,
+    template: `I have [amount]. How much can that money actually do? I want it to [what]. It must not go to [what]. Before any size, [what has to be true].`,
   },
   {
     id: 'ten-year',
     task: 'ten-year',
     name: 'Ten-year',
     job: 'A long hold. You name what must stay true for years.',
-    template: `Task: ten-year
-
-Name:
-What it sells:
-What must stay true:
-What ends the hold:`,
+    template: `Would I keep [name] as a ten-year hold? It sells [what]. That stays true only if [what]. I am out if [what].`,
   },
   {
     id: 'filing',
     task: 'filing-gap',
     name: 'Filing',
     job: 'Documents. You separate what is on file from what is still closed.',
-    template: `Task: filing-gap
-
-Name:
-Document you already have:
-Document you do not have:
-The line that would change the page:`,
+    template: `For [name], the filing I have is [document]. The filing I do not have is [document]. The line that would change my mind is [what].`,
   },
   {
     id: 'philosophy',
@@ -148,10 +89,7 @@ The line that would change the page:`,
     name: 'Philosophy',
     life: true,
     job: 'How a life is lived, in one master’s public voice.',
-    template: lifeTemplate(
-      'philosophy',
-      `How a life is lived: what they keep returning to, what they leave alone, and what a person is for.`
-    ),
+    template: `Tell me how a life is lived: what you keep coming back to, what you leave alone, and what a person is for.`,
   },
   {
     id: 'habits',
@@ -159,10 +97,7 @@ The line that would change the page:`,
     name: 'Habits',
     life: true,
     job: 'Habits that are on the record, not a made-up day.',
-    template: lifeTemplate(
-      'habits',
-      `The habits that are actually known, and how those habits are the work.`
-    ),
+    template: `Tell me the habits that are actually known, and how those habits are the work. Leave out any day that was never described.`,
   },
   {
     id: 'values',
@@ -170,10 +105,7 @@ The line that would change the page:`,
     name: 'Values',
     life: true,
     job: 'The values that made them who they are.',
-    template: lifeTemplate(
-      'values',
-      `The values that made them who they are: the standards they would not give up, and what holding them cost.`
-    ),
+    template: `Tell me the values that made you who you are: what you would not give up, and what holding that cost.`,
   },
 ];
 

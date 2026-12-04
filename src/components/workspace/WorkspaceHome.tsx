@@ -16,7 +16,6 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import AskThinkingHarness from '@/components/workspace/AskThinkingHarness';
 import HomeFinanceDemos from '@/components/workspace/HomeFinanceDemos';
 import PaywallModal from '@/components/workspace/PaywallModal';
 import type { SuggestSelection } from '@/components/workspace/DeskModuleSuggest';
@@ -29,13 +28,7 @@ import {
   type AgentTaskId,
 } from '@/lib/agent-tasks';
 import { assignDeskTask } from '@/lib/desk-harness';
-import {
-  DESK_SKILLS,
-  isLifeTask,
-  masterSlugFromText,
-  withMasterLine,
-  type DeskSkill,
-} from '@/lib/desk-skills';
+import { DESK_SKILLS, isLifeTask, masterSlugFromText, type DeskSkill } from '@/lib/desk-skills';
 import {
   filterIdeaPresets,
   type IdeaKindFilter,
@@ -432,14 +425,13 @@ export default function WorkspaceHome({
     stopTypingDemo('');
     setSkillTask(skill.task);
     setSelection('home');
-    setDraft(skill.life ? withMasterLine(skill.template, skillMaster) : skill.template);
+    setDraft(skill.template);
     setSkillsOpen(false);
     setAskTouched(true);
   }
 
   function onLifeMaster(slug: string) {
     setSkillMaster(slug);
-    setDraft((prev) => withMasterLine(prev, slug));
   }
 
   function onSubmit(e: FormEvent) {
@@ -566,11 +558,21 @@ export default function WorkspaceHome({
               disabled={running || attachBusy}
             />
 
-            {askTouched && !typingDemo && !mastersQ && (draft.trim() || running) ? (
-              <AskThinkingHarness
-                draft={(mastersQ || draft).trim()}
-                phase={mastersQ || running ? 'sent' : 'draft'}
-              />
+            {mastersQ ? (
+              <div className="workspace-home-inline-desk">
+                <DeskThread
+                  key={`${mastersQ.slice(0, 80)}:${resultPanel}:${runTask ?? ''}:${runMaster ?? ''}`}
+                  plan={plan}
+                  skipPaywall={skipPaywall}
+                  trialUsed={trialUsed}
+                  initialQuestion={mastersQ}
+                  embedded
+                  task={runTask}
+                  master={runMaster}
+                  panel={resultPanel}
+                  seatCap={resultPanel === 'chat' ? 3 : null}
+                />
+              </div>
             ) : null}
 
             {attachments.length ? (
@@ -657,9 +659,9 @@ export default function WorkspaceHome({
                   {attachBusy
                     ? 'Reading materials…'
                     : skillTask && isLifeTask(skillTask)
-                      ? `${getMasterBySlug(skillMaster)?.nameEn ?? 'Master'} speaks · edit the line, then Send`
+                      ? `${getMasterBySlug(skillMaster)?.nameEn ?? 'Master'} speaks · say it in your words, then Send`
                       : skillTask
-                        ? `${agentTaskById(skillTask)?.labelEn ?? 'Skill'} · fill the blanks, then Send`
+                        ? `${agentTaskById(skillTask)?.labelEn ?? 'Skill'} · replace the brackets, then Send`
                         : attachments.length
                           ? `${attachments.length} file${attachments.length > 1 ? 's' : ''} · masters will analyze`
                           : 'Skills · or Send'}
@@ -696,23 +698,6 @@ export default function WorkspaceHome({
               </div>
             ) : null}
           </form>
-
-          {mastersQ ? (
-            <div className="workspace-home-inline-desk">
-              <DeskThread
-                key={`${mastersQ.slice(0, 80)}:${resultPanel}:${runTask ?? ''}:${runMaster ?? ''}`}
-                plan={plan}
-                skipPaywall={skipPaywall}
-                trialUsed={trialUsed}
-                initialQuestion={mastersQ}
-                embedded
-                task={runTask}
-                master={runMaster}
-                panel={resultPanel}
-                seatCap={resultPanel === 'chat' ? 3 : null}
-              />
-            </div>
-          ) : null}
 
           {result ? (
             <div className="workspace-agent-result">

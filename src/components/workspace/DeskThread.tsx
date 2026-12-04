@@ -369,42 +369,38 @@ export default function DeskThread({
                   {master ? ` · ${getMasterBySlug(master)?.nameEn ?? master}` : ''}.
                 </p>
               ) : null}
-            </div>
-          ) : null}
-
-          {running && effectivePanel === 'report' && openBriefs.length > 0 ? (
-            <div className="home-ask-seats">
-              {openBriefs.map((b) => {
-                const m = getMasterBySlug(b.slug);
-                return m ? (
-                  <span key={b.slug} title={b.nameEn} className="inline-flex">
-                    <MasterAvatar master={m} size="xxs" />
+              {running && effectivePanel === 'report' && openBriefs.length > 0 ? (
+                <div className="home-ask-seats">
+                  {openBriefs.map((b) => {
+                    const m = getMasterBySlug(b.slug);
+                    return m ? (
+                      <span key={b.slug} title={b.nameEn} className="inline-flex">
+                        <MasterAvatar master={m} size="xxs" />
+                      </span>
+                    ) : null;
+                  })}
+                  <span>
+                    Writing the note
+                    {seatTotal > 0 ? ` · ${openBriefs.length} / ${seatTotal}` : ''}
                   </span>
-                ) : null;
-              })}
-              <span>
-                Writing the note
-                {seatTotal > 0 ? ` · ${openBriefs.length} / ${seatTotal}` : ''}
-              </span>
+                </div>
+              ) : null}
+              {error ? <p className="home-ask-run-error">{error}</p> : null}
+              {blocked && !liveNote ? (
+                <p className="home-ask-run-error">
+                  That free task is used. Unlock Analyst to Send again.
+                </p>
+              ) : null}
+              {liveNote ? (
+                <button type="button" className="home-ask-doc" onClick={() => setNoteOpen(true)}>
+                  <FileText className="h-4 w-4 shrink-0" strokeWidth={2} />
+                  <span>
+                    <span className="home-ask-doc-kicker">Note ready</span>
+                    <span className="home-ask-doc-title">{liveNote.title}</span>
+                  </span>
+                </button>
+              ) : null}
             </div>
-          ) : null}
-
-          {error ? <p className="home-ask-run-error">{error}</p> : null}
-
-          {blocked && !liveNote ? (
-            <p className="home-ask-run-error">
-              That free task is used. Unlock Analyst to Send again.
-            </p>
-          ) : null}
-
-          {liveNote ? (
-            <button type="button" className="home-ask-doc" onClick={() => setNoteOpen(true)}>
-              <FileText className="h-4 w-4 shrink-0" strokeWidth={2} />
-              <span>
-                <span className="home-ask-doc-kicker">Note ready</span>
-                <span className="home-ask-doc-title">{liveNote.title}</span>
-              </span>
-            </button>
           ) : null}
         </div>
         {noteOpen && liveNote
