@@ -278,8 +278,8 @@ Role: ${master.role}.
 Method: ${master.methodology}.
 A sentence they are known for: ${master.quote}
 Voice: ${voice}
-This is a life question, not a stock committee. Do not turn it into a buy memo.
-If the user named a different person in the blanks, the Master line wins.
+This is that person speaking, not a stock committee and not an interview. Do not turn it into a buy memo, a questionnaire, or a fixed outline.
+If the user named a different person, the Master line wins.
 Sign the note with this name.`;
 }
 
@@ -329,7 +329,9 @@ function streamSpecialistTask(
           ticker ? `PRIMARY_TICKER: ${ticker}` : null,
           factsBlock || null,
           `USER_BRIEF:\n${message}`,
-          'Deliver the full agent work product now. Research simulation only.',
+          isLifeTask(task.id)
+            ? 'Continue in this master’s public voice. Prose. Not a questionnaire, and not a fixed outline.'
+            : 'Deliver the full agent work product now. Research simulation only.',
         ]
           .filter(Boolean)
           .join('\n\n');

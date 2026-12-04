@@ -147,11 +147,10 @@ The line that would change the page:`,
     task: 'philosophy',
     name: 'Philosophy',
     life: true,
-    job: 'How a life should be lived. Pick one master. They answer in their public voice.',
+    job: 'How a life is lived, in one master’s public voice.',
     template: lifeTemplate(
       'philosophy',
-      `Open question:
-What in your own life this should touch:`
+      `How a life is lived: what they keep returning to, what they leave alone, and what a person is for.`
     ),
   },
   {
@@ -159,11 +158,10 @@ What in your own life this should touch:`
     task: 'habits',
     name: 'Habits',
     life: true,
-    job: 'The day behind the method. Known habits only, not a made-up routine.',
+    job: 'Habits that are on the record, not a made-up day.',
     template: lifeTemplate(
       'habits',
-      `Habit you want examined:
-What you hope it explains:`
+      `The habits that are actually known, and how those habits are the work.`
     ),
   },
   {
@@ -171,11 +169,10 @@ What you hope it explains:`
     task: 'values',
     name: 'Values',
     life: true,
-    job: 'What they would not trade. The public record of how they became who they are.',
+    job: 'The values that made them who they are.',
     template: lifeTemplate(
       'values',
-      `Value you want named:
-What “who they became” means in your question:`
+      `The values that made them who they are: the standards they would not give up, and what holding them cost.`
     ),
   },
 ];

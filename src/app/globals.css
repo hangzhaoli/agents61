@@ -3044,14 +3044,28 @@ body {
 }
 
 .home-skills {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 0.45rem;
   margin-top: 0.75rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 0.1rem 0.1rem 0.45rem;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 transparent;
+}
+
+.home-skills::-webkit-scrollbar {
+  height: 6px;
+}
+
+.home-skills::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 999px;
 }
 
 .home-skills-card {
   display: flex;
+  flex: 0 0 11.5rem;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.15rem;
@@ -3080,6 +3094,10 @@ body {
   font-size: 0.7rem;
   line-height: 1.35;
   color: #475569;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .home-master-pick {

@@ -657,7 +657,7 @@ export default function WorkspaceHome({
                   {attachBusy
                     ? 'Reading materials…'
                     : skillTask && isLifeTask(skillTask)
-                      ? `${getMasterBySlug(skillMaster)?.nameEn ?? 'Master'} answers · fill the question, then Send`
+                      ? `${getMasterBySlug(skillMaster)?.nameEn ?? 'Master'} speaks · edit the line, then Send`
                       : skillTask
                         ? `${agentTaskById(skillTask)?.labelEn ?? 'Skill'} · fill the blanks, then Send`
                         : attachments.length
