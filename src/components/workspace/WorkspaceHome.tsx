@@ -426,7 +426,7 @@ export default function WorkspaceHome({
     setSkillTask(skill.task);
     setSelection('home');
     setDraft(skill.template);
-    setSkillsOpen(false);
+    setSkillsOpen(Boolean(skill.life));
     setAskTouched(true);
   }
 
@@ -640,7 +640,7 @@ export default function WorkspaceHome({
                     <Plus className="h-4 w-4" strokeWidth={2} />
                   )}
                 </button>
-                {skillTask && isLifeTask(skillTask) ? (
+                {skillTask && isLifeTask(skillTask) && !skillsOpen ? (
                   <select
                     className="home-master-pick"
                     aria-label="Which master answers"
@@ -682,20 +682,57 @@ export default function WorkspaceHome({
               </button>
             </div>
             {skillsOpen ? (
-              <div className="home-skills" role="listbox" aria-label="Skills">
-                {DESK_SKILLS.map((skill) => (
-                  <button
-                    key={skill.id}
-                    type="button"
-                    role="option"
-                    className={`home-skills-card ${skillTask === skill.task ? 'home-skills-card-on' : ''}`}
-                    onClick={() => pickSkill(skill)}
-                  >
-                    <span className="home-skills-name">{skill.name}</span>
-                    <span className="home-skills-job">{skill.job}</span>
-                  </button>
-                ))}
-              </div>
+              <>
+                <div className="home-skills-life">
+                  <div className="home-skills-life-head">
+                    <span className="home-skills-kicker">Ask one master</span>
+                    <select
+                      className="home-master-pick"
+                      aria-label="Which master answers"
+                      value={skillMaster}
+                      disabled={running}
+                      onChange={(e) => onLifeMaster(e.target.value)}
+                    >
+                      {MASTERS.map((master) => (
+                        <option key={master.slug} value={master.slug}>
+                          {master.nameEn}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="home-skills-life-cards" role="listbox" aria-label="Ask one master">
+                    {DESK_SKILLS.filter((skill) => skill.life).map((skill) => (
+                      <button
+                        key={skill.id}
+                        type="button"
+                        role="option"
+                        className={`home-skills-card ${skillTask === skill.task ? 'home-skills-card-on' : ''}`}
+                        onClick={() => pickSkill(skill)}
+                      >
+                        <span className="home-skills-name">{skill.name}</span>
+                        <span className="home-skills-job">{skill.job}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="home-skills-finance-label">
+                  <span className="home-skills-kicker">Finance</span>
+                </div>
+                <div className="home-skills" role="listbox" aria-label="Finance skills">
+                  {DESK_SKILLS.filter((skill) => !skill.life).map((skill) => (
+                    <button
+                      key={skill.id}
+                      type="button"
+                      role="option"
+                      className={`home-skills-card ${skillTask === skill.task ? 'home-skills-card-on' : ''}`}
+                      onClick={() => pickSkill(skill)}
+                    >
+                      <span className="home-skills-name">{skill.name}</span>
+                      <span className="home-skills-job">{skill.job}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
             ) : null}
           </form>
 

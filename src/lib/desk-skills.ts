@@ -86,7 +86,7 @@ export const DESK_SKILLS: DeskSkill[] = [
   {
     id: 'philosophy',
     task: 'philosophy',
-    name: 'Philosophy',
+    name: 'Life philosophy',
     life: true,
     job: 'How a life is lived, in one master’s public voice.',
     template: `Tell me how a life is lived: what you keep coming back to, what you leave alone, and what a person is for.`,
@@ -94,7 +94,7 @@ export const DESK_SKILLS: DeskSkill[] = [
   {
     id: 'habits',
     task: 'habits',
-    name: 'Habits',
+    name: 'Life habits',
     life: true,
     job: 'Habits that are on the record, not a made-up day.',
     template: `Tell me the habits that are actually known, and how those habits are the work. Leave out any day that was never described.`,
