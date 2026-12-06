@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Caveat } from 'next/font/google';
+import { normalizeEmail, readDeskSession, SESSION_EVENT } from '@/lib/demo-session';
 
 const hand = Caveat({ subsets: ['latin'], weight: ['500', '600'] });
 import {
@@ -23,25 +24,55 @@ type Step = 'letter' | 'source' | 'intent';
  * First-run: short letter → where did you hear us → what do you want → route.
  * Skips after completedAt; ?onboarding=1 forces replay.
  */
-export default function DeskOnboarding() {
+export default function DeskOnboarding({ email = '' }: { email?: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const force = params.get('onboarding') === '1';
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<Step>('letter');
   const [state, setState] = useState<DeskOnboardingState>(emptyOnboarding);
+  const whoRef = useRef(normalizeEmail(email));
+  const dismissedFor = useRef('');
 
   useEffect(() => {
-    if (force || needsOnboarding()) {
-      setState(readOnboarding());
-      setOpen(true);
-      setStep('letter');
-    }
-  }, [force]);
+    let cancelled = false;
+    const openFor = (nextEmail: string) => {
+      const who = normalizeEmail(nextEmail);
+      whoRef.current = who;
+      if (!force && dismissedFor.current === who) return;
+      if (force || needsOnboarding(who)) {
+        setState(readOnboarding(who));
+        setOpen(true);
+        setStep('letter');
+      } else {
+        setOpen(false);
+      }
+    };
+    const sync = () => openFor(email || readDeskSession()?.email || '');
+    sync();
+    window.addEventListener(SESSION_EVENT, sync);
+    fetch('/api/auth/session')
+      .then((res) => res.json() as Promise<{ email?: string | null }>)
+      .then((data) => {
+        if (!cancelled && data.email) openFor(data.email);
+      })
+      .catch(() => {
+        /* server email prop and the local session still apply */
+      });
+    return () => {
+      cancelled = true;
+      window.removeEventListener(SESSION_EVENT, sync);
+    };
+  }, [force, email]);
 
   function persist(next: DeskOnboardingState) {
     setState(next);
-    writeOnboarding(next);
+    writeOnboarding(next, whoRef.current);
+  }
+
+  function hideForNow() {
+    dismissedFor.current = whoRef.current;
+    setOpen(false);
   }
 
   function finish(intent: OnboardingIntent) {
@@ -72,16 +103,17 @@ export default function DeskOnboarding() {
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-6"
+      className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6"
       role="dialog"
       aria-modal="true"
+      data-desk-onboarding=""
       aria-labelledby="desk-onboarding-title"
     >
       <button
         type="button"
         className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]"
         aria-label="Close welcome"
-        onClick={skipAll}
+        onClick={hideForNow}
       />
       <div
         className="relative w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-[#faf8f5] shadow-2xl border border-slate-200/80"
@@ -105,8 +137,8 @@ export default function DeskOnboarding() {
                 They dig the logic. You keep the call.
               </p>
               <p className="mb-3">
-                There is no buy button. Your money stays at your broker. This desk is just the
-                homework you wished someone would do with you.
+                There is no buy button. Your money stays at your broker. This desk is the homework
+                — one free research task on a new account, then Analyst if you want the masters again.
               </p>
               <p className="text-slate-500">— written for you, Agents61</p>
             </article>

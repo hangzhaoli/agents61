@@ -33,7 +33,15 @@ function jobFrom(q: string) {
 export function thinkingLines(raw: string, phase: 'draft' | 'sent') {
   const q = raw.trim().replace(/\s+/g, ' ');
   if (!q) return ['No sentence yet. The desk waits for the ask.'];
-  const tickers = [...new Set(q.match(/\b[A-Z]{1,5}(?:\.[A-Z])?\b/g) ?? [])].slice(0, 4);
+  const notTickers = new Set([
+    'AI', 'US', 'USA', 'ETF', 'CEO', 'CFO', 'IPO', 'DCF', 'WACC', 'EM', 'ADR', 'SEC', 'GDP',
+    'FCF', 'EPS', 'PE', 'EV', 'IRA', 'FED', 'USD', 'THE', 'AND', 'FOR',
+  ]);
+  const tickers = [
+    ...new Set(
+      (q.match(/\b[A-Z]{1,5}(?:\.[A-Z])?\b/g) ?? []).filter((token) => !notTickers.has(token))
+    ),
+  ].slice(0, 4);
   const withoutNames = q.replace(/\b[A-Z]{1,5}(?:\.[A-Z])?\b/g, '').replace(/\s+/g, ' ').trim();
   const lines = [
     `Read the sentence: ${clip(q, 140)}`,

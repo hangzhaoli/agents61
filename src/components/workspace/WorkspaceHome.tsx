@@ -16,6 +16,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import AskThinkingHarness from '@/components/workspace/AskThinkingHarness';
 import HomeFinanceDemos from '@/components/workspace/HomeFinanceDemos';
 import PaywallModal from '@/components/workspace/PaywallModal';
 import type { SuggestSelection } from '@/components/workspace/DeskModuleSuggest';
@@ -36,7 +37,8 @@ import {
 } from '@/lib/idea-presets';
 import { HOT_NEWS_FALLBACK, type HotNewsItem } from '@/lib/hot-news';
 import { isNewsChatMessage } from '@/lib/desk-news-chat';
-import { persistTrialUsed, readTrialUsed } from '@/lib/desk-trial';
+import { readTrialUsedFor, TRIAL_EVENT } from '@/lib/desk-trial';
+import { readDeskSession, SESSION_EVENT } from '@/lib/demo-session';
 import {
   HOME_TABS,
   modulesForTab,
@@ -69,20 +71,11 @@ const ASK_INSPIRATIONS = [
   'Research BTC as a settlement asset — on-chain risks on the page.',
 ] as const;
 
-type TaskResult = {
-  task: AgentTaskId;
-  label: string;
-  labelEn: string;
-  ticker: string | null;
-  model: string;
-  content: string;
-  disclaimer: string;
-};
+type BriefSource = 'preset' | 'news' | 'demo' | 'skill';
 
 export default function WorkspaceHome({
   plan,
   planName,
-  trialLocked = false,
   skipPaywall = false,
   trialUsed = false,
 }: {
@@ -106,14 +99,15 @@ export default function WorkspaceHome({
   const [ideaQuery, setIdeaQuery] = useState('');
   const [ideaKind, setIdeaKind] = useState<IdeaKindFilter>('all');
   const [paywallOpen, setPaywallOpen] = useState(false);
+  const [paywallKind, setPaywallKind] = useState<'used' | 'seat'>('used');
   const [skillsOpen, setSkillsOpen] = useState(false);
   const [skillTask, setSkillTask] = useState<AgentTaskId | null>(initialTask);
   const [skillMaster, setSkillMaster] = useState('warren-buffett');
   const [runTask, setRunTask] = useState<AgentTaskId | null>(initialTask);
   const [runMaster, setRunMaster] = useState<string | null>(null);
-  const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<TaskResult | null>(null);
+  const [briefSource, setBriefSource] = useState<BriefSource | null>(null);
+  const [accountTrialUsed, setAccountTrialUsed] = useState(false);
   const [mastersQ, setMastersQ] = useState<string | null>(null);
   const [askTouched, setAskTouched] = useState(() => Boolean(initialTask || askParam));
   const [typingDemo, setTypingDemo] = useState(false);
@@ -123,6 +117,28 @@ export default function WorkspaceHome({
   const [newsItems, setNewsItems] = useState<HotNewsItem[]>(HOT_NEWS_FALLBACK);
   const [newsQuery, setNewsQuery] = useState('');
   const typingRef = useRef({ index: 0, cancelled: false });
+
+  useEffect(() => {
+    const sync = () => {
+      const email = readDeskSession()?.email ?? '';
+      if (skipPaywall) {
+        setAccountTrialUsed(false);
+        return;
+      }
+      if (email.includes('@')) {
+        setAccountTrialUsed(readTrialUsedFor(email));
+        return;
+      }
+      setAccountTrialUsed(trialUsed && readTrialUsedFor(null));
+    };
+    sync();
+    window.addEventListener(TRIAL_EVENT, sync);
+    window.addEventListener(SESSION_EVENT, sync);
+    return () => {
+      window.removeEventListener(TRIAL_EVENT, sync);
+      window.removeEventListener(SESSION_EVENT, sync);
+    };
+  }, [trialUsed, skipPaywall]);
 
   useEffect(() => {
     if (!askParam) return;
@@ -193,7 +209,7 @@ export default function WorkspaceHome({
     : null;
 
   useEffect(() => {
-    if (askTouched || selection !== 'home' || running || mastersQ || activeTask) {
+    if (askTouched || selection !== 'home' || mastersQ || activeTask) {
       setTypingDemo(false);
       return;
     }
@@ -232,7 +248,7 @@ export default function WorkspaceHome({
       if (timer) clearTimeout(timer);
       setTypingDemo(false);
     };
-  }, [askTouched, selection, running, mastersQ, activeTask]);
+  }, [askTouched, selection, mastersQ, activeTask]);
 
   function stopTypingDemo(nextDraft = '') {
     if (!askTouched || typingDemo) {
@@ -249,8 +265,8 @@ export default function WorkspaceHome({
     setTypingDemo(false);
     setSelection('home');
     setMastersQ(null);
+    setBriefSource('demo');
     setDraft(prompt);
-    setResult(null);
     setError(null);
   }
 
@@ -260,8 +276,9 @@ export default function WorkspaceHome({
     setTypingDemo(false);
     setSelection('home');
     setResultPanel('report');
+    setBriefSource('demo');
+    setMastersQ(null);
     setDraft(prompt);
-    setResult(null);
     setError(null);
     if (typeof document !== 'undefined') {
       document.getElementById('workspace-home-ask')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -274,33 +291,35 @@ export default function WorkspaceHome({
     setTypingDemo(false);
     setSelection('home');
     setResultPanel('report');
+    setBriefSource('preset');
+    setMastersQ(null);
     setDraft(preset.prompt);
-    setResult(null);
     setError(null);
     if (typeof document !== 'undefined') {
       document.getElementById('workspace-home-ask')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }
 
-  /** News module — 3 masters comment in chat style */
-  function runNewsComment(item: HotNewsItem) {
+  /** News module — headline is only the brief. Send runs the three-master take. */
+  function stageNews(item: HotNewsItem) {
     typingRef.current.cancelled = true;
     setAskTouched(true);
     setTypingDemo(false);
     setSelection('home');
+    setBriefSource('news');
+    setMastersQ(null);
     setDraft(item.prompt);
-    setResult(null);
     setError(null);
     setResultPanel('chat');
     if (typeof document !== 'undefined') {
       document.getElementById('workspace-home-ask')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    goMasters(item.prompt, { panel: 'chat' });
   }
 
   function clearTask() {
     setSelection('home');
-    setResult(null);
+    setBriefSource(null);
+    setMastersQ(null);
     setError(null);
     setAskTouched(false);
     setDraft('');
@@ -357,50 +376,13 @@ export default function WorkspaceHome({
     );
   }
 
-  async function runAgentTask(taskId: AgentTaskId, message: string) {
-    setRunning(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/desk/agent-task', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task: taskId, message }),
-      });
-      const data = (await res.json()) as TaskResult & {
-        error?: string;
-        code?: string;
-      };
-      if (res.status === 403 || data.code === 'trial_used') {
-        setPaywallOpen(true);
-        return;
-      }
-      if (!res.ok) {
-        setError(data.error || 'Agent task failed.');
-        return;
-      }
-      if (!skipPaywall) persistTrialUsed();
-      setResult({
-        task: data.task,
-        label: data.label,
-        labelEn: data.labelEn,
-        ticker: data.ticker,
-        model: data.model,
-        content: data.content,
-        disclaimer: data.disclaimer,
-      });
-    } catch {
-      setError('Network error — try again.');
-    } finally {
-      setRunning(false);
-    }
-  }
-
   function goMasters(raw: string, opts?: { panel?: DeskResultPanel }) {
     if (typingDemo) return;
     const full = buildAskMessage(raw);
     if (!full.trim()) return;
-    if (trialLocked || (!skipPaywall && readTrialUsed())) {
+    if (!skipPaywall && (accountTrialUsed || readTrialUsedFor(readDeskSession()?.email))) {
       setDraft(raw.trim());
+      setPaywallKind('used');
       setPaywallOpen(true);
       return;
     }
@@ -412,8 +394,8 @@ export default function WorkspaceHome({
           ? 'chat'
           : 'report');
     setResultPanel(nextPanel);
-    setResult(null);
-    const assigned = assignDeskTask(raw, skillTask);
+    const hint = skillTask ?? (selection !== 'home' ? selection : null);
+    const assigned = assignDeskTask(raw, hint);
     setRunTask(assigned?.id ?? null);
     setRunMaster(
       isLifeTask(assigned?.id) ? masterSlugFromText(raw) || skillMaster : null
@@ -425,6 +407,8 @@ export default function WorkspaceHome({
     stopTypingDemo('');
     setSkillTask(skill.task);
     setSelection('home');
+    setBriefSource('skill');
+    setMastersQ(null);
     setDraft(skill.template);
     setSkillsOpen(Boolean(skill.life));
     setAskTouched(true);
@@ -442,25 +426,18 @@ export default function WorkspaceHome({
     }
     if (attachBusy) return;
     const q = draft.trim();
-    if (selection === 'home') {
-      if (!q && !attachments.length) return;
-      goMasters(q, {
-        panel:
-          attachments.length || /^Research\b/i.test(q)
-            ? 'report'
-            : isNewsChatMessage(q)
+    const message = q || (selection !== 'home' ? activeTask?.defaultPrompt ?? '' : '');
+    if (!message && !attachments.length) return;
+    goMasters(message, {
+      panel:
+        attachments.length || /^Research\b/i.test(message) || selection !== 'home'
+          ? 'report'
+          : isNewsChatMessage(message)
+            ? 'chat'
+            : briefSource === 'news'
               ? 'chat'
               : 'report',
-      });
-      return;
-    }
-    if (trialLocked || (!skipPaywall && readTrialUsed())) {
-      setPaywallOpen(true);
-      return;
-    }
-    setMastersQ(null);
-    setResultPanel('report');
-    void runAgentTask(selection, buildAskMessage(q || activeTask?.defaultPrompt || ''));
+    });
   }
 
   const ctxLabel = activeTask?.label ?? 'Home';
@@ -481,9 +458,18 @@ export default function WorkspaceHome({
         <p className="mt-3 text-sm md:text-base text-slate-700 max-w-lg mx-auto leading-relaxed">
           Tell us the need — agents pick the right masters to answer, research, or get it done.
         </p>
-        {!skipPaywall && !trialUsed ? (
-          <p className="mt-2 text-sm font-medium text-[#0052d9] max-w-lg mx-auto leading-relaxed">
-            One free task on this desk. Send once — you get the full note. The next one needs Analyst.
+        {!skipPaywall && !accountTrialUsed ? (
+          <section className="workspace-free-module" aria-label="One free research task">
+            <p className="workspace-free-kicker">One free module</p>
+            <h2>One free research task on this account</h2>
+            <p>
+              Presets fill only the brief. Send once in the box — masters show their thinking, then the
+              note. The next task needs Analyst. No orders. Capital stays at your broker.
+            </p>
+          </section>
+        ) : !skipPaywall ? (
+          <p className="workspace-free-used">
+            Free task used on this account. Analyst unlocks the next run.
           </p>
         ) : null}
 
@@ -505,6 +491,19 @@ export default function WorkspaceHome({
                   </button>
                 </span>
               </div>
+            ) : null}
+
+            {briefSource && !mastersQ ? (
+              <p className="workspace-brief-note">
+                {briefSource === 'preset'
+                  ? 'Preset is only the brief.'
+                  : briefSource === 'news'
+                    ? 'Headline is only the brief.'
+                    : briefSource === 'skill'
+                      ? 'Skill template is only the brief.'
+                      : 'Sample is only the brief.'}{' '}
+                Edit it, then Send — masters take the rest in this box: thinking, then the note.
+              </p>
             ) : null}
 
             <textarea
@@ -550,13 +549,17 @@ export default function WorkspaceHome({
                     ? ''
                     : attachments.length
                       ? 'Add a question about these materials… or Send to analyze'
-                      : 'Ask your masters… AAPL, Invert MSFT, or attach Excel / PDF / PPTX'
+                      : 'Ask a market question, or start from a preset brief…'
               }
               className={`workspace-home-textarea ${typingDemo ? 'workspace-home-textarea-typing' : ''}`}
               aria-label={activeTask ? activeTask.labelEn : 'Research question'}
               autoFocus
-              disabled={running || attachBusy}
+              disabled={attachBusy}
             />
+
+            {!mastersQ && askTouched && !typingDemo && draft.trim() ? (
+              <AskThinkingHarness draft={draft} phase="draft" />
+            ) : null}
 
             {mastersQ ? (
               <div className="workspace-home-inline-desk">
@@ -564,7 +567,7 @@ export default function WorkspaceHome({
                   key={`${mastersQ.slice(0, 80)}:${resultPanel}:${runTask ?? ''}:${runMaster ?? ''}`}
                   plan={plan}
                   skipPaywall={skipPaywall}
-                  trialUsed={trialUsed}
+                  trialUsed={accountTrialUsed}
                   initialQuestion={mastersQ}
                   embedded
                   task={runTask}
@@ -615,7 +618,6 @@ export default function WorkspaceHome({
                   aria-label="Skills"
                   aria-expanded={skillsOpen}
                   title="Skills"
-                  disabled={running}
                   onClick={() => {
                     stopTypingDemo(draft);
                     setSkillsOpen((open) => !open);
@@ -628,7 +630,7 @@ export default function WorkspaceHome({
                   className="workspace-home-ask-plus"
                   aria-label="Attach Excel, PDF, or PPTX"
                   title="Attach Excel / PDF / PPTX"
-                  disabled={running || attachBusy || attachments.length >= ATTACH_MAX_FILES}
+                  disabled={attachBusy || attachments.length >= ATTACH_MAX_FILES}
                   onClick={() => {
                     stopTypingDemo(draft);
                     fileInputRef.current?.click();
@@ -645,7 +647,6 @@ export default function WorkspaceHome({
                     className="home-master-pick"
                     aria-label="Which master answers"
                     value={skillMaster}
-                    disabled={running}
                     onChange={(e) => onLifeMaster(e.target.value)}
                   >
                     {MASTERS.map((master) => (
@@ -670,14 +671,13 @@ export default function WorkspaceHome({
               <button
                 type="submit"
                 disabled={
-                  running ||
                   attachBusy ||
                   typingDemo ||
-                  (selection === 'home' && !draft.trim() && !attachments.length)
+                  (!draft.trim() && !attachments.length && selection === 'home')
                 }
                 className="workspace-home-send"
               >
-                {running ? <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.5} /> : null}
+                {attachBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={2.5} /> : null}
                 Send
               </button>
             </div>
@@ -690,7 +690,6 @@ export default function WorkspaceHome({
                       className="home-master-pick"
                       aria-label="Which master answers"
                       value={skillMaster}
-                      disabled={running}
                       onChange={(e) => onLifeMaster(e.target.value)}
                     >
                       {MASTERS.map((master) => (
@@ -735,43 +734,6 @@ export default function WorkspaceHome({
               </>
             ) : null}
           </form>
-
-          {result ? (
-            <div className="workspace-agent-result">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Agent result{result.ticker ? ` · ${result.ticker}` : ''}
-                  </div>
-                  <div className="text-sm font-bold text-slate-900">{result.label}</div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn-secondary text-xs"
-                    onClick={() =>
-                      goMasters(
-                        `${result.labelEn}${result.ticker ? ` for ${result.ticker}` : ''}: review this agent draft and write isolated notes.\n\n${result.content.slice(0, 1200)}`
-                      )
-                    }
-                  >
-                    Research on this
-                  </button>
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-                    onClick={() => setResult(null)}
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </div>
-              <pre className="workspace-agent-result-body">{result.content}</pre>
-              <p className="mt-3 text-[11px] text-slate-400">
-                {result.disclaimer} · model {result.model}
-              </p>
-            </div>
-          ) : null}
           </div>
         </div>
 
@@ -807,6 +769,7 @@ export default function WorkspaceHome({
                   onClick={(e) => {
                     if (!on) {
                       e.preventDefault();
+                      setPaywallKind(accountTrialUsed ? 'used' : 'seat');
                       setPaywallOpen(true);
                     }
                   }}
@@ -891,8 +854,7 @@ export default function WorkspaceHome({
               </div>
             </div>
             <p className="text-xs text-slate-400 mb-3">
-              Research · dig the logic — themes and falsifiers, not a ticker dump. Tap to fill the
-              ask box, then Send.
+              Research presets are only the brief. Tap one, edit it in the box, then Send — masters run the rest.
             </p>
             <div className="workspace-idea-grid">
               {ideaPresets.map((p) => (
@@ -945,16 +907,14 @@ export default function WorkspaceHome({
               </label>
             </div>
             <p className="text-xs text-slate-400 mb-3">
-              News · plain-language takes on headlines. Tap Comment — three masters reply like
-              people, not research templates
-              with their own edge.
+              News is only the brief. Tap Use, add your own line if you want, then Send — three masters answer in this box.
             </p>
             <div className="workspace-idea-grid">
               {filteredNews.map((n) => (
                 <button
                   key={n.id}
                   type="button"
-                  onClick={() => runNewsComment(n)}
+                  onClick={() => stageNews(n)}
                   className="workspace-idea-card"
                 >
                   <div className="flex items-baseline justify-between gap-2">
@@ -962,7 +922,7 @@ export default function WorkspaceHome({
                       {n.title}
                     </span>
                     <span className="shrink-0 inline-flex items-center gap-0.5 text-xs font-semibold text-[#0052d9]">
-                      Comment
+                      Use
                       <ArrowRight className="h-3 w-3" strokeWidth={2.5} />
                     </span>
                   </div>
@@ -998,7 +958,12 @@ export default function WorkspaceHome({
         )}
       </div>
 
-      <PaywallModal open={paywallOpen} remainingCount={0} onClose={() => setPaywallOpen(false)} />
+      <PaywallModal
+        open={paywallOpen}
+        remainingCount={0}
+        kind={paywallKind}
+        onClose={() => setPaywallOpen(false)}
+      />
     </div>
   );
 }

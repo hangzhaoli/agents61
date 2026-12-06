@@ -74,6 +74,7 @@ export default function FlashOfferGate({ eligible }: { eligible: boolean }) {
     if (Date.now() - entryAt.current > FLASH_PROMPT_WITHIN_MS) return;
     if (alreadyPrompted()) return;
     if (banner) return;
+    if (typeof document !== 'undefined' && document.querySelector('[data-desk-onboarding]')) return;
     shown.current = true;
     markPrompted();
     setModalOpen(true);

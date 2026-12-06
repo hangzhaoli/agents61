@@ -4,7 +4,6 @@
  */
 
 import { EMAIL_COOKIE, normalizeEmail, PLAN_COOKIE, PLAN_COOKIE_MAX_AGE } from '@/lib/demo-session';
-import { TRIAL_COOKIE } from '@/lib/desk-trial';
 import { PRED_TRIAL_COOKIE } from '@/lib/prediction/entitlement';
 import {
   ENTITLEMENT_COOKIE,
@@ -54,7 +53,6 @@ export function grantPaidDeskCookies(jar: CookieSetter, input: GrantDeskInput): 
 
   jar.set(PLAN_COOKIE, input.plan, { path: '/', maxAge, sameSite: 'lax' });
   jar.set(EMAIL_COOKIE, encodeURIComponent(email), { path: '/', maxAge, sameSite: 'lax' });
-  jar.set(TRIAL_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax' });
   jar.set(PRED_TRIAL_COOKIE, '', { path: '/', maxAge: 0, sameSite: 'lax' });
   if (token) {
     jar.set(ENTITLEMENT_COOKIE, token, {

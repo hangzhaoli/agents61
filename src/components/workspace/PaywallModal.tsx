@@ -14,10 +14,13 @@ export default function PaywallModal({
   open,
   remainingCount,
   onClose,
+  kind = 'used',
 }: {
   open: boolean;
   remainingCount: number;
   onClose: () => void;
+  /** seat = a locked master was tapped; the account may still have its one free task */
+  kind?: 'used' | 'seat';
 }) {
   const [flashActive, setFlashActive] = useState(false);
 
@@ -81,15 +84,21 @@ export default function PaywallModal({
         </button>
         <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 text-[#0052d9] px-3 py-1 text-xs font-semibold mb-3">
           <Lock className="h-3.5 w-3.5" strokeWidth={2} />
-          {remainingCount > 0 ? 'More notes locked' : 'Free task used'}
+          {remainingCount > 0 ? 'More notes locked' : kind === 'seat' ? 'One free task left' : 'Free task used'}
         </div>
         <h2 id="paywall-title" className="text-xl md:text-2xl font-extrabold text-slate-900 pr-8">
-          {remainingCount > 0 ? 'Unlock the rest of the notes' : 'Subscribe to keep asking'}
+          {remainingCount > 0
+            ? 'Unlock the rest of the notes'
+            : kind === 'seat'
+              ? 'That master unlocks with Analyst'
+              : 'Subscribe to keep asking'}
         </h2>
         <p className="mt-2 text-sm text-slate-600 leading-relaxed">
           {remainingCount > 0
             ? `The first notes are a sample. ${remainingCount} more stay locked until Analyst is on.`
-            : 'Your free task is used. Unlock Analyst ($19) for metered monthly reports, named seats, Mandate, and paper. The search box stays — this popup is only the gate.'}
+            : kind === 'seat'
+              ? 'This account still has one free research task. Close this and Send once in the box — thinking and the note stay there. Locked faces are paid seats, not the free task.'
+              : 'Your free task is used. Unlock Analyst ($19) for metered monthly reports, named seats, Mandate, and paper. The search box stays — this popup is only the gate.'}
         </p>
         {flashActive && (
           <p className="mt-3 rounded-xl border border-[#0052d9]/15 bg-blue-50 px-3 py-2 text-xs font-semibold text-[#0052d9]">

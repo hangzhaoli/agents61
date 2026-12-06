@@ -1,9 +1,17 @@
 /**
- * First-run desk onboarding — source + intent → route. Local until cloud profile sync.
+ * First-run desk onboarding — welcome letter, then source + intent.
+ * Stored per login email so a new account still sees it on a browser that already skipped.
  */
+
+import { normalizeEmail } from '@/lib/demo-session';
 
 export const ONBOARDING_KEY = 'agents61_onboarding_v1';
 export const ONBOARDING_EVENT = 'agents61-onboarding';
+
+function storageKey(email: string): string {
+  const who = normalizeEmail(email);
+  return who ? `${ONBOARDING_KEY}:${who}` : ONBOARDING_KEY;
+}
 
 export type OnboardingSource =
   | 'google'
@@ -94,10 +102,10 @@ export function emptyOnboarding(): DeskOnboardingState {
   return { letterSeen: false, source: null, intent: null, completedAt: null };
 }
 
-export function readOnboarding(): DeskOnboardingState {
+export function readOnboarding(email = ''): DeskOnboardingState {
   if (typeof window === 'undefined') return emptyOnboarding();
   try {
-    const raw = localStorage.getItem(ONBOARDING_KEY);
+    const raw = localStorage.getItem(storageKey(email));
     if (!raw) return emptyOnboarding();
     const parsed = JSON.parse(raw) as Partial<DeskOnboardingState>;
     return {
@@ -111,9 +119,9 @@ export function readOnboarding(): DeskOnboardingState {
   }
 }
 
-export function writeOnboarding(next: DeskOnboardingState): void {
+export function writeOnboarding(next: DeskOnboardingState, email = ''): void {
   try {
-    localStorage.setItem(ONBOARDING_KEY, JSON.stringify(next));
+    localStorage.setItem(storageKey(email), JSON.stringify(next));
   } catch {
     /* private mode */
   }
@@ -122,7 +130,7 @@ export function writeOnboarding(next: DeskOnboardingState): void {
   }
 }
 
-export function needsOnboarding(): boolean {
-  const s = readOnboarding();
-  return !s.completedAt;
+export function needsOnboarding(email = ''): boolean {
+  if (!normalizeEmail(email).includes('@')) return false;
+  return !readOnboarding(email).completedAt;
 }

@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Briefcase, FileText, Lock, Pencil, X } from 'lucide-react';
-import { thinkingLines } from '@/components/workspace/AskThinkingHarness';
+import { Briefcase, Lock, Pencil, X } from 'lucide-react';
+import AskThinkingHarness from '@/components/workspace/AskThinkingHarness';
 import { noteFromProse, noteFromRun } from '@/lib/desk-note';
 import { agentTaskById } from '@/lib/agent-tasks';
 import MasterAvatar from '@/components/masters/MasterAvatar';
@@ -349,19 +349,16 @@ export default function DeskThread({
   }, [noteOpen]);
 
   if (embedded) {
-    const trace = question ? thinkingLines(question, 'sent').slice(0, -1) : [];
     return (
       <>
         <div className="home-ask-run">
-          {trace.length > 0 ? (
+          {question ? <AskThinkingHarness draft={question} phase="sent" /> : null}
+          {question ? (
             <div className="home-ask-trace" aria-live="polite">
-              {trace.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
               <p>
                 {liveNote
-                  ? 'The bench finished. The note is in this same desk — open it.'
-                  : 'A top bench is researching and working this for you.'}
+                  ? 'Masters finished this brief. The note is in this box — research only, not an order.'
+                  : 'Masters are taking the rest of this brief. Thinking first, then the note.'}
               </p>
               {task ? (
                 <p>
@@ -369,7 +366,7 @@ export default function DeskThread({
                   {master ? ` · ${getMasterBySlug(master)?.nameEn ?? master}` : ''}.
                 </p>
               ) : null}
-              {running && effectivePanel === 'report' && openBriefs.length > 0 ? (
+              {running && openBriefs.length > 0 ? (
                 <div className="home-ask-seats">
                   {openBriefs.map((b) => {
                     const m = getMasterBySlug(b.slug);
@@ -391,16 +388,27 @@ export default function DeskThread({
                   That free task is used. Unlock Analyst to Send again.
                 </p>
               ) : null}
-              {liveNote ? (
-                <button type="button" className="home-ask-doc" onClick={() => setNoteOpen(true)}>
-                  <FileText className="h-4 w-4 shrink-0" strokeWidth={2} />
-                  <span>
-                    <span className="home-ask-doc-kicker">Note ready</span>
-                    <span className="home-ask-doc-title">{liveNote.title}</span>
-                  </span>
-                </button>
-              ) : null}
             </div>
+          ) : null}
+          {liveNote ? (
+            <article className="home-ask-note">
+              <header>
+                <p className="home-ask-doc-kicker">Result</p>
+                <h3>{liveNote.title}</h3>
+                <p className="home-ask-note-kicker">{liveNote.kicker}</p>
+              </header>
+              {liveNote.sections.map((section, index) => (
+                <section key={`${section.heading}-${index}`}>
+                  <h4>{section.heading}</h4>
+                  {section.paragraphs.map((paragraph, paragraphIndex) => (
+                    <p key={`${index}-${paragraphIndex}`}>{paragraph}</p>
+                  ))}
+                </section>
+              ))}
+              <p className="home-ask-note-foot">
+                Research only. Not a rating. Not a buy button. Capital stays at your broker.
+              </p>
+            </article>
           ) : null}
         </div>
         {noteOpen && liveNote

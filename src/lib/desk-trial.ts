@@ -8,6 +8,7 @@ import {
   EMAIL_COOKIE,
   PLAN_COOKIE,
   isDemoEmail,
+  normalizeEmail,
   persistPlanCookie,
   readClientCookie,
   writeClientCookie,
@@ -17,8 +18,49 @@ import { isPaidPlan, parsePlan, type PaidPlanId, type PlanId } from '@/lib/tiers
 
 export const TRIAL_COOKIE = 'agents61_free_task_v1';
 export const TRIAL_STORAGE_KEY = 'agents61_free_task_v1';
+export const TRIAL_EVENT = 'agents61-free-task';
 export const TRIAL_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 export const TEASER_BRIEF_COUNT = 3;
+
+function emailOf(raw: string | null | undefined): string {
+  if (!raw) return '';
+  let value = raw.trim();
+  try {
+    value = decodeURIComponent(value);
+  } catch {
+    /* already decoded */
+  }
+  return normalizeEmail(value);
+}
+
+/** Emails that already spent the one free desk task. A legacy "1" does not lock a named account. */
+export function parseTrialMarks(raw: string | null | undefined): string[] {
+  if (!raw || raw === '1') return [];
+  const seen = new Set<string>();
+  for (const part of raw.split(',')) {
+    const email = emailOf(part);
+    if (email.includes('@')) seen.add(email);
+  }
+  return [...seen];
+}
+
+export function trialUsedBy(raw: string | null | undefined, emailRaw: string | null | undefined): boolean {
+  const email = emailOf(emailRaw);
+  if (email.includes('@')) return parseTrialMarks(raw).includes(email);
+  return raw === '1';
+}
+
+export function mergeTrialMark(raw: string | null | undefined, emailRaw: string | null | undefined): string {
+  const email = emailOf(emailRaw);
+  if (!email.includes('@')) return raw && raw !== '1' ? raw : '1';
+  const marks = parseTrialMarks(raw);
+  if (!marks.includes(email)) marks.push(email);
+  return marks.slice(-16).map((item) => encodeURIComponent(item)).join(',');
+}
+
+function currentEmail(): string {
+  return emailOf(readClientCookie(EMAIL_COOKIE));
+}
 
 export const TRIAL_FORBIDDEN = {
   error: 'Free task used. Unlock Analyst to ask the masters again.',
@@ -38,11 +80,11 @@ export function evaluateEntitlement(input: {
   emailRaw?: string | null;
   trialRaw?: string | null;
 }): DeskEntitlement {
-  const email = input.emailRaw ? decodeURIComponent(input.emailRaw) : '';
+  const email = emailOf(input.emailRaw);
   const demo = Boolean(email) && isDemoEmail(email);
   const paid = isPaidPlan(input.planRaw);
   const skipPaywall = paid || demo;
-  const trialUsed = input.trialRaw === '1';
+  const trialUsed = trialUsedBy(input.trialRaw, email);
   return {
     skipPaywall,
     trialUsed,
@@ -59,30 +101,63 @@ export function entitlementFromJar(get: (name: string) => string | undefined): D
   });
 }
 
-export function readTrialUsed(): boolean {
-  if (readClientCookie(TRIAL_COOKIE) === '1') return true;
+export function readTrialUsedFor(email?: string | null): boolean {
+  const who = emailOf(email || currentEmail());
+  const cookie = readClientCookie(TRIAL_COOKIE);
+  let stored: string | null = null;
   try {
-    return localStorage.getItem(TRIAL_STORAGE_KEY) === '1';
+    stored = localStorage.getItem(TRIAL_STORAGE_KEY);
   } catch {
-    return false;
+    stored = null;
   }
+  if (who.includes('@')) return trialUsedBy(cookie, who) || trialUsedBy(stored, who);
+  return trialUsedBy(cookie, null) || trialUsedBy(stored, null);
+}
+
+export function readTrialUsed(): boolean {
+  return readTrialUsedFor(currentEmail());
 }
 
 export function persistTrialUsed(): void {
-  writeClientCookie(TRIAL_COOKIE, '1', TRIAL_COOKIE_MAX_AGE);
+  const email = currentEmail();
+  const prev = readClientCookie(TRIAL_COOKIE);
+  let stored: string | null = null;
   try {
-    localStorage.setItem(TRIAL_STORAGE_KEY, '1');
+    stored = localStorage.getItem(TRIAL_STORAGE_KEY);
+  } catch {
+    stored = null;
+  }
+  const marks = new Set([...parseTrialMarks(prev), ...parseTrialMarks(stored)]);
+  if (email.includes('@')) marks.add(email);
+  const value = email.includes('@')
+    ? [...marks].slice(-16).map((item) => encodeURIComponent(item)).join(',')
+    : '1';
+  writeClientCookie(TRIAL_COOKIE, value, TRIAL_COOKIE_MAX_AGE);
+  try {
+    localStorage.setItem(TRIAL_STORAGE_KEY, value);
   } catch {
     /* private mode */
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(TRIAL_EVENT));
   }
 }
 
 export function clearTrialUsed(): void {
-  writeClientCookie(TRIAL_COOKIE, '', 0);
+  const email = currentEmail();
+  const prev = readClientCookie(TRIAL_COOKIE);
+  const marks = parseTrialMarks(prev).filter((item) => item !== email);
+  const value = marks.map((item) => encodeURIComponent(item)).join(',');
+  if (value) writeClientCookie(TRIAL_COOKIE, value, TRIAL_COOKIE_MAX_AGE);
+  else writeClientCookie(TRIAL_COOKIE, '', 0);
   try {
-    localStorage.removeItem(TRIAL_STORAGE_KEY);
+    if (value) localStorage.setItem(TRIAL_STORAGE_KEY, value);
+    else localStorage.removeItem(TRIAL_STORAGE_KEY);
   } catch {
     /* private mode */
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(TRIAL_EVENT));
   }
 }
 

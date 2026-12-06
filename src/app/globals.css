@@ -3416,9 +3416,97 @@ body {
   margin-top: 0.35rem;
 }
 
+.workspace-free-module {
+  max-width: 36rem;
+  margin: 1.1rem auto 0;
+  padding: 0.95rem 1.05rem 1rem;
+  text-align: left;
+  border-radius: 1rem;
+  border: 1px solid rgba(0, 82, 217, 0.28);
+  background: linear-gradient(180deg, #f3f7ff 0%, #fff 70%);
+  box-shadow: 0 8px 24px rgba(0, 82, 217, 0.06);
+}
+
+.workspace-free-kicker {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #0052d9;
+}
+
+.workspace-free-module h2 {
+  margin: 0.3rem 0 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.workspace-free-module p:last-child {
+  margin: 0.4rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.workspace-free-used {
+  margin: 0.85rem auto 0;
+  max-width: 36rem;
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: #475569;
+}
+
+.workspace-brief-note {
+  margin: 0 0 0.55rem;
+  text-align: left;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #1e3a8a;
+}
+
 .workspace-home-inline-desk {
   margin-top: 0.85rem;
   text-align: left;
+}
+
+.home-ask-note {
+  max-height: 28rem;
+  overflow: auto;
+  text-align: left;
+  padding: 0.95rem 1rem 0.8rem;
+  border-radius: 0.9rem;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #0f172a;
+}
+
+.home-ask-note h3 {
+  margin: 0.15rem 0 0;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.home-ask-note h4 {
+  margin: 0.85rem 0 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: #0f172a;
+}
+
+.home-ask-note p {
+  margin: 0.35rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: #334155;
+}
+
+.home-ask-note-kicker,
+.home-ask-note-foot {
+  color: #64748b !important;
+  font-size: 0.75rem !important;
 }
 
 .home-ask-run {

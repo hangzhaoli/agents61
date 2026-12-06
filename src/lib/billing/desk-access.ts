@@ -14,6 +14,7 @@ import { grantPaidDeskCookies, readEntitlementFromJar } from '@/lib/billing/gran
 import { EMAIL_COOKIE, isDemoEmail, normalizeEmail, PLAN_COOKIE, PLAN_COOKIE_MAX_AGE } from '@/lib/demo-session';
 import {
   evaluateEntitlement,
+  mergeTrialMark,
   TRIAL_COOKIE,
   TRIAL_COOKIE_SET,
   TRIAL_FORBIDDEN,
@@ -194,7 +195,8 @@ export function consumeReportQuota(
   });
 }
 
-export function burnTrialIfNeeded(jar: Jar, access: { skipPaywall: boolean }): void {
+export function burnTrialIfNeeded(jar: Jar, access: { skipPaywall: boolean; email?: string }): void {
   if (access.skipPaywall) return;
-  jar.set(TRIAL_COOKIE, TRIAL_COOKIE_SET.value, TRIAL_COOKIE_SET.options);
+  const prev = jar.get(TRIAL_COOKIE)?.value ?? null;
+  jar.set(TRIAL_COOKIE, mergeTrialMark(prev, access.email ?? ''), TRIAL_COOKIE_SET.options);
 }

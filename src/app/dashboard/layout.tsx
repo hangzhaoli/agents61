@@ -26,7 +26,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="desk-app-main">{children}</div>
       </div>
       <Suspense fallback={null}>
-        <DeskOnboarding />
+        <DeskOnboarding email={email} />
       </Suspense>
       <FlashOfferGate eligible={flashEligible} />
     </>
