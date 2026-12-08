@@ -5,6 +5,7 @@
 
 export type WorkspaceEntry =
   | 'home'
+  | 'run'
   | 'clerk'
   | 'discover'
   | 'analyze'
@@ -25,7 +26,7 @@ export type WorkspaceEntry =
   | 'pred-desk';
 
 type DeskRailItem = {
-  id: Exclude<WorkspaceEntry, 'clerk' | 'home' | 'discover' | 'analyze' | 'lineup'>;
+  id: Exclude<WorkspaceEntry, 'clerk' | 'home' | 'run' | 'discover' | 'analyze' | 'lineup'>;
   title: string;
   subtitle: string;
 };
@@ -66,6 +67,7 @@ export function parseWorkspaceEntry(raw: string | null): WorkspaceEntry {
   if (raw === 'predictions') return 'pred-gaps';
   if (
     raw === 'home' ||
+    raw === 'run' ||
     raw === 'crypto' ||
     raw === 'us-quant' ||
     raw === 'watchlist' ||

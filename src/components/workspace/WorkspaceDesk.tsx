@@ -13,6 +13,7 @@ import PaperAccountPanel from '@/components/paper/PaperAccountPanel';
 import CryptoDeskPane from '@/components/workspace/CryptoDeskPane';
 import UsQuantPane from '@/components/workspace/UsQuantPane';
 import WorkspaceHome from '@/components/workspace/WorkspaceHome';
+import AgentRunWorkspace from '@/components/workspace/AgentRunWorkspace';
 import DeskModuleSuggest from '@/components/workspace/DeskModuleSuggest';
 import MandatePanel from '@/components/workspace/MandatePanel';
 import AlwaysOnPanel from '@/components/workspace/AlwaysOnPanel';
@@ -83,6 +84,12 @@ export default function WorkspaceDesk({
           trialUsed={trialUsed}
         />
       </div>
+    );
+  }
+
+  if (entry === 'run') {
+    return (
+      <AgentRunWorkspace plan={plan} skipPaywall={skipPaywall} trialUsed={trialUsed} />
     );
   }
 

@@ -30,12 +30,20 @@ import {
 import { detectSpecialistTask } from '@/lib/desk-harness';
 import { isLifeTask, masterSlugFromText } from '@/lib/desk-skills';
 import { getPersona } from '@/lib/personas';
+import { agentStep } from '@/lib/agent/steps';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 function sse(event: string, data: unknown): Uint8Array {
   return new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function pushStep(
+  controller: ReadableStreamDefaultController<Uint8Array>,
+  step: Parameters<typeof agentStep>[0]
+) {
+  controller.enqueue(sse('agent_step', agentStep(step)));
 }
 
 function handoffDigest(upstream: IndependentBrief[]): string {
@@ -128,36 +136,10 @@ export async function POST(request: Request) {
   const privateSlug =
     kind === 'private' && desk.ticker ? getPrivateCompany(desk.ticker.toLowerCase())?.slug ?? desk.ticker.toLowerCase() : null;
   const privateSnap = privateSlug ? getPrivateFacts(privateSlug) : null;
-  const facts =
-    newsChat || kind === 'private'
-      ? emptyFundamentals(privateSlug ?? (newsChat ? 'NEWS' : 'PRIVATE'))
-      : board || kind === 'crypto'
-        ? emptyFundamentals(desk.ticker ?? (kind === 'crypto' ? 'CRYPTO' : kind === 'emerging' ? 'EM' : 'BOARD'))
-        : await getFundamentals(desk.ticker as string);
-  if (kind === 'private' && privateSnap && !privateSnap.error) {
-    facts.entityName = privateSnap.name;
-    facts.ratiosNote = privateSnap.disclaimer;
-  }
-  if (newsChat) {
-    facts.entityName = 'Headline chat';
-    facts.ratiosNote = 'News chat — no single-stock FACTS file.';
-  }
-  const cryptoSnap =
-    !newsChat && kind === 'crypto' && desk.ticker ? await getCryptoSnapshot(desk.ticker) : null;
   const subject = newsChat
     ? 'NEWS'
     : desk.ticker ??
       (kind === 'crypto' ? 'CRYPTO' : kind === 'emerging' ? 'EM' : kind === 'private' ? 'PRIVATE' : 'BOARD');
-  // Shared news layer: one scan per report — skip for headline chat (already is the news).
-  const news =
-    !newsChat && hasTavilyKey() && desk.ticker
-      ? await getNewsDigest(desk.ticker, facts.entityName ?? privateSnap?.name ?? null)
-      : null;
-  // Pre-persona prep — skip for news chat (would drag masters into empty ratio templates).
-  const researchPrep =
-    !newsChat && kind === 'ticker' && desk.ticker
-      ? runResearchPrep({ fundamentals: facts, news })
-      : null;
   const banner = deskModelBanner();
   const limit = concurrencyForPlan(plan);
 
@@ -165,6 +147,17 @@ export async function POST(request: Request) {
     async start(controller) {
       const briefs: IndependentBrief[] = [];
       try {
+        pushStep(controller, {
+          id: 'plan',
+          kind: 'think',
+          label: newsChat
+            ? 'Reading this as a news question — split the headline from what can be underwritten.'
+            : desk.ticker
+              ? `I'll research ${desk.ticker} with the unlocked masters. Tools first, then notes.`
+              : 'No single ticker — staffing a board pass on the question itself.',
+          status: 'done',
+        });
+
         controller.enqueue(
           sse('start', {
             plan,
@@ -178,13 +171,121 @@ export async function POST(request: Request) {
             deferredCount: desk.deferredCount,
             lockedCount: desk.lockedCount,
             agenda: desk,
-            filingError: facts.error,
             liveModel: banner.live,
             modelNote: banner.modelNote,
-            newsLive: Boolean(news),
             replyStyle: newsChat ? 'news-chat' : 'research',
           })
         );
+
+        let facts =
+          newsChat || kind === 'private'
+            ? emptyFundamentals(privateSlug ?? (newsChat ? 'NEWS' : 'PRIVATE'))
+            : board || kind === 'crypto'
+              ? emptyFundamentals(
+                  desk.ticker ?? (kind === 'crypto' ? 'CRYPTO' : kind === 'emerging' ? 'EM' : 'BOARD')
+                )
+              : emptyFundamentals(desk.ticker as string);
+
+        if (kind === 'private' && privateSnap && !privateSnap.error) {
+          facts.entityName = privateSnap.name;
+          facts.ratiosNote = privateSnap.disclaimer;
+        }
+        if (newsChat) {
+          facts.entityName = 'Headline chat';
+          facts.ratiosNote = 'News chat — no single-stock FACTS file.';
+        }
+
+        if (!newsChat && kind === 'ticker' && desk.ticker) {
+          pushStep(controller, {
+            id: 'tool-fundamentals',
+            kind: 'tool',
+            tool: 'lookup_fundamentals',
+            label: `lookup_fundamentals · ${desk.ticker}`,
+            status: 'running',
+          });
+          try {
+            facts = await getFundamentals(desk.ticker);
+            pushStep(controller, {
+              id: 'tool-fundamentals',
+              kind: 'tool',
+              tool: 'lookup_fundamentals',
+              label: `lookup_fundamentals · ${desk.ticker}`,
+              status: 'done',
+              detail: facts.entityName
+                ? `${facts.entityName}${facts.error ? ` · gap: ${facts.error}` : ''}`
+                : facts.error || 'Filing facts loaded',
+            });
+          } catch {
+            pushStep(controller, {
+              id: 'tool-fundamentals',
+              kind: 'tool',
+              tool: 'lookup_fundamentals',
+              label: `lookup_fundamentals · ${desk.ticker}`,
+              status: 'error',
+              detail: 'Could not load desk fundamentals — seats must not invent GAAP numbers.',
+            });
+          }
+        }
+
+        const cryptoSnap =
+          !newsChat && kind === 'crypto' && desk.ticker ? await getCryptoSnapshot(desk.ticker) : null;
+        if (cryptoSnap && desk.ticker) {
+          pushStep(controller, {
+            id: 'tool-crypto',
+            kind: 'tool',
+            tool: 'crypto_snapshot',
+            label: `crypto_snapshot · ${desk.ticker}`,
+            status: 'done',
+            detail: 'On-chain / market snapshot attached for crypto seats.',
+          });
+        }
+
+        let news = null as Awaited<ReturnType<typeof getNewsDigest>>;
+        if (!newsChat && hasTavilyKey() && desk.ticker) {
+          pushStep(controller, {
+            id: 'tool-news',
+            kind: 'tool',
+            tool: 'search_news',
+            label: `search_news · ${desk.ticker}`,
+            status: 'running',
+          });
+          news = await getNewsDigest(desk.ticker, facts.entityName ?? privateSnap?.name ?? null);
+          pushStep(controller, {
+            id: 'tool-news',
+            kind: 'tool',
+            tool: 'search_news',
+            label: `search_news · ${desk.ticker}`,
+            status: news ? 'done' : 'error',
+            detail: news
+              ? `${news.bullets.length} headline bullets (unverified news layer)`
+              : 'No fresh news layer this run',
+          });
+        }
+
+        const researchPrep =
+          !newsChat && kind === 'ticker' && desk.ticker
+            ? runResearchPrep({ fundamentals: facts, news })
+            : null;
+        if (researchPrep) {
+          pushStep(controller, {
+            id: 'tool-prep',
+            kind: 'tool',
+            tool: 'research_prep',
+            label: 'research_prep · fundamentals / sentiment / valuation',
+            status: 'done',
+            detail: researchPrep.fundamentals.summary,
+          });
+        }
+
+        pushStep(controller, {
+          id: 'staff',
+          kind: 'think',
+          label:
+            seats.length > 0
+              ? `Staffing ${seats.length} unlocked master${seats.length === 1 ? '' : 's'} — each writes alone.`
+              : 'No unlocked seats for this plan — upgrade to staff more masters.',
+          status: 'done',
+        });
 
         const writeSeat = async (master: Master, upstream: IndependentBrief[]) => {
           let brief = await writeIndependentBrief({
@@ -219,6 +320,14 @@ export async function POST(request: Request) {
           await mapPool(seats, limit, (master) => writeSeat(master, []));
         }
 
+        pushStep(controller, {
+          id: 'clerk',
+          kind: 'write',
+          tool: 'clerk_stack',
+          label: newsChat ? 'Stacking the news takeaway' : 'Clerk stacking agreements and splits',
+          status: 'running',
+        });
+
         let assembly = assembleBriefs(briefs, plan, subject, message, desk.intent, {
           facts,
           crypto: cryptoSnap,
@@ -226,7 +335,6 @@ export async function POST(request: Request) {
           domain: kind,
           mode,
         });
-        // News chat: keep a light takeaway from assembly only — skip heavy research clerk.
         if (banner.live && !newsChat) {
           assembly = await enrichAssemblyWithClerk(assembly, briefs, facts, news);
         } else if (newsChat) {
@@ -240,6 +348,13 @@ export async function POST(request: Request) {
           };
         }
         controller.enqueue(sse('clerk', assembly));
+        pushStep(controller, {
+          id: 'clerk',
+          kind: 'write',
+          tool: 'clerk_stack',
+          label: newsChat ? 'News takeaway ready' : 'Research note ready',
+          status: 'done',
+        });
         controller.enqueue(sse('done', { seatCount: briefs.length, liveModel: banner.live }));
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Convening failed';
@@ -296,6 +411,23 @@ function streamSpecialistTask(
   const stream = new ReadableStream({
     async start(controller) {
       try {
+        pushStep(controller, {
+          id: 'plan',
+          kind: 'think',
+          label: `Running specialist task · ${task.labelEn}. Tools first, then the deliverable.`,
+          status: 'done',
+        });
+        if (task.id) {
+          pushStep(controller, {
+            id: 'skill',
+            kind: 'tool',
+            tool: 'load_skill',
+            label: `load_skill · ${task.id}`,
+            status: 'done',
+            detail: task.label,
+          });
+        }
+
         controller.enqueue(
           sse('start', {
             plan,
@@ -316,11 +448,34 @@ function streamSpecialistTask(
 
         let factsBlock = '';
         if (task.needsFundamentals && ticker) {
+          pushStep(controller, {
+            id: 'tool-fundamentals',
+            kind: 'tool',
+            tool: 'lookup_fundamentals',
+            label: `lookup_fundamentals · ${ticker}`,
+            status: 'running',
+          });
           try {
             const facts = await getFundamentals(ticker);
             factsBlock = formatFactsBlock(facts);
+            pushStep(controller, {
+              id: 'tool-fundamentals',
+              kind: 'tool',
+              tool: 'lookup_fundamentals',
+              label: `lookup_fundamentals · ${ticker}`,
+              status: 'done',
+              detail: facts.entityName || 'Filing facts loaded',
+            });
           } catch {
             factsBlock = `FACTS: could not load desk fundamentals for ${ticker}. Do not invent GAAP numbers.`;
+            pushStep(controller, {
+              id: 'tool-fundamentals',
+              kind: 'tool',
+              tool: 'lookup_fundamentals',
+              label: `lookup_fundamentals · ${ticker}`,
+              status: 'error',
+              detail: 'Fundamentals unavailable',
+            });
           }
         }
 
@@ -340,6 +495,14 @@ function streamSpecialistTask(
         let modelLabel = 'Agents61 AI';
         let disclaimer =
           'Agents61 specialist deliverable · Agents61 AI. Research simulation. Not investment advice. No order routing.';
+
+        pushStep(controller, {
+          id: 'write',
+          kind: 'write',
+          tool: 'write_deliverable',
+          label: 'Writing the specialist note',
+          status: 'running',
+        });
 
         if (!hasDeepseekKey()) {
           modelLabel = 'Agents61 AI · template';
@@ -386,6 +549,13 @@ function streamSpecialistTask(
             disclaimer,
           })
         );
+        pushStep(controller, {
+          id: 'write',
+          kind: 'write',
+          tool: 'write_deliverable',
+          label: 'Specialist note ready',
+          status: 'done',
+        });
         controller.enqueue(sse('done', { seatCount: 1, liveModel: banner.live }));
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Specialist task failed';

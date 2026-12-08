@@ -1,0 +1,528 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  FileSearch,
+  Globe,
+  Loader2,
+  Search,
+  Sparkles,
+  Wand2,
+  Wrench,
+} from 'lucide-react';
+import MasterAvatar from '@/components/masters/MasterAvatar';
+import PaywallModal from '@/components/workspace/PaywallModal';
+import type { DeskResultPanel } from '@/components/workspace/DeskThread';
+import { agentTaskById, parseAgentTaskId } from '@/lib/agent-tasks';
+import type { AgentStep } from '@/lib/agent/steps';
+import { assignDeskTask } from '@/lib/desk-harness';
+import { isNewsChatMessage } from '@/lib/desk-news-chat';
+import {
+  makeRunSeed,
+  pushRunHistory,
+  readRunHistory,
+  readRunSeed,
+  recallRunQuestion,
+  rememberRunQuestion,
+  writeRunSeed,
+  type DeskRunHistoryItem,
+  type DeskRunSeed,
+} from '@/lib/desk-run-history';
+import { isLifeTask, masterSlugFromText } from '@/lib/desk-skills';
+import { noteFromProse, noteFromRun } from '@/lib/desk-note';
+import { persistTrialUsed, readTrialUsedFor, TRIAL_EVENT } from '@/lib/desk-trial';
+import { readDeskSession, SESSION_EVENT } from '@/lib/demo-session';
+import { getMasterBySlug } from '@/lib/masters';
+import type { Assembly, IndependentBrief } from '@/lib/research';
+import { readSse } from '@/lib/sse';
+import type { PlanId } from '@/lib/tiers';
+
+type SpecialistDeliverable = {
+  task: string;
+  label: string;
+  labelEn?: string;
+  ticker: string | null;
+  model: string;
+  content: string;
+  disclaimer: string;
+};
+
+function toolIcon(tool?: string) {
+  const t = (tool ?? '').toLowerCase();
+  if (t.includes('news') || t.includes('search') || t.includes('domain')) return Globe;
+  if (t.includes('fundamental') || t.includes('file') || t.includes('valuation')) return FileSearch;
+  if (t.includes('skill') || t.includes('load')) return Wand2;
+  if (t.includes('prep') || t.includes('clerk') || t.includes('write')) return Sparkles;
+  return Wrench;
+}
+
+function elapsedLabel(ms: number | null): string {
+  if (ms == null) return '';
+  const sec = Math.max(1, Math.round(ms / 1000));
+  return `Processed ${sec}s`;
+}
+
+export default function AgentRunWorkspace({
+  plan,
+  skipPaywall = false,
+  trialUsed = false,
+}: {
+  plan: PlanId;
+  skipPaywall?: boolean;
+  trialUsed?: boolean;
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const rid = params.get('rid');
+
+  const [history, setHistory] = useState<DeskRunHistoryItem[]>([]);
+  const [seed, setSeed] = useState<DeskRunSeed | null>(null);
+  const [steps, setSteps] = useState<AgentStep[]>([]);
+  const [briefs, setBriefs] = useState<IndependentBrief[]>([]);
+  const [assembly, setAssembly] = useState<Assembly | null>(null);
+  const [specialist, setSpecialist] = useState<SpecialistDeliverable | null>(null);
+  const [phase, setPhase] = useState<'boot' | 'running' | 'done' | 'idle'>('boot');
+  const [error, setError] = useState('');
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [finishedAt, setFinishedAt] = useState<number | null>(null);
+  const [draft, setDraft] = useState('');
+  const [paywallOpen, setPaywallOpen] = useState(false);
+  const [accountTrialUsed, setAccountTrialUsed] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const startedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    setHistory(readRunHistory());
+  }, []);
+
+  useEffect(() => {
+    const sync = () => {
+      if (skipPaywall) {
+        setAccountTrialUsed(false);
+        return;
+      }
+      const email = readDeskSession()?.email;
+      if (email?.includes('@')) {
+        setAccountTrialUsed(readTrialUsedFor(email));
+        return;
+      }
+      setAccountTrialUsed(trialUsed && readTrialUsedFor(null));
+    };
+    sync();
+    window.addEventListener(SESSION_EVENT, sync);
+    window.addEventListener(TRIAL_EVENT, sync);
+    return () => {
+      window.removeEventListener(SESSION_EVENT, sync);
+      window.removeEventListener(TRIAL_EVENT, sync);
+    };
+  }, [skipPaywall, trialUsed]);
+
+  useEffect(() => {
+    const pending = readRunSeed();
+    if (pending && (!rid || pending.id === rid)) {
+      setSeed(pending);
+      rememberRunQuestion(pending.id, pending.question);
+      setHistory(pushRunHistory(pending));
+      if (!rid) {
+        router.replace(`/dashboard?entry=run&rid=${pending.id}`);
+      }
+      return;
+    }
+    if (rid) {
+      const q = recallRunQuestion(rid);
+      const fromHist = readRunHistory().find((h) => h.id === rid);
+      if (q) {
+        setSeed({
+          id: rid,
+          question: q,
+          task: fromHist?.task ?? null,
+          master: null,
+          panel: 'report',
+          createdAt: fromHist?.createdAt ?? new Date().toISOString(),
+          title: fromHist?.title ?? q.slice(0, 56),
+          fresh: false,
+        });
+        setPhase('idle');
+        return;
+      }
+    }
+    setPhase('idle');
+    setSeed(null);
+  }, [rid, router]);
+
+  const upsertStep = useCallback((incoming: AgentStep) => {
+    setSteps((prev) => {
+      const idx = prev.findIndex((s) => s.id === incoming.id);
+      if (idx < 0) return [...prev, incoming];
+      const next = [...prev];
+      next[idx] = { ...next[idx], ...incoming };
+      return next;
+    });
+  }, []);
+
+  const runConvene = useCallback(
+    async (active: DeskRunSeed) => {
+      if (!skipPaywall && (accountTrialUsed || readTrialUsedFor(readDeskSession()?.email))) {
+        setPaywallOpen(true);
+        setPhase('idle');
+        return;
+      }
+      setPhase('running');
+      setError('');
+      setSteps([]);
+      setBriefs([]);
+      setAssembly(null);
+      setSpecialist(null);
+      setStartedAt(Date.now());
+      setFinishedAt(null);
+
+      try {
+        const res = await fetch('/api/desk/convene', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: active.question,
+            plan,
+            organic: true,
+            task: active.task ?? undefined,
+            master: active.master ?? undefined,
+            forceMasters: !active.task,
+            replyStyle: active.panel === 'chat' ? 'news-chat' : 'research',
+            seatCap: active.panel === 'chat' ? 3 : undefined,
+          }),
+        });
+        if (!res.ok || !res.body) {
+          const fail = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+          if (res.status === 403 || fail.code === 'trial_used') {
+            persistTrialUsed();
+            setAccountTrialUsed(true);
+            setPaywallOpen(true);
+            setPhase('idle');
+            return;
+          }
+          setError(fail.error || 'The desk could not start this run.');
+          setPhase('idle');
+          return;
+        }
+        await readSse(res, (event, payload) => {
+          if (event === 'agent_step') {
+            upsertStep(payload as AgentStep);
+          }
+          if (event === 'brief') {
+            setBriefs((prev) => [...prev, payload as IndependentBrief]);
+          }
+          if (event === 'clerk') {
+            setAssembly(payload as Assembly);
+          }
+          if (event === 'specialist') {
+            setSpecialist(payload as SpecialistDeliverable);
+          }
+          if (event === 'error') {
+            const err = payload as { error?: string };
+            setError(err.error || 'Run failed.');
+          }
+        });
+        setFinishedAt(Date.now());
+        setPhase('done');
+        if (!skipPaywall) persistTrialUsed();
+      } catch {
+        setError('Network error — try again.');
+        setPhase('idle');
+      }
+    },
+    [accountTrialUsed, plan, skipPaywall, upsertStep]
+  );
+
+  useEffect(() => {
+    if (!seed?.id || !seed.question || !seed.fresh) return;
+    if (startedRef.current === seed.id) return;
+    startedRef.current = seed.id;
+    writeRunSeed({ ...seed, fresh: false });
+    void runConvene(seed);
+  }, [seed, runConvene]);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, [steps, briefs, assembly, specialist, phase]);
+
+  const liveNote = useMemo(() => {
+    if (phase !== 'done') return null;
+    if (specialist?.content) {
+      return noteFromProse(specialist.label || seed?.question || 'Note', specialist.content);
+    }
+    if (assembly) return noteFromRun(assembly, briefs);
+    return null;
+  }, [phase, specialist, assembly, briefs, seed?.question]);
+
+  const durationMs =
+    startedAt != null ? (finishedAt ?? (phase === 'running' ? Date.now() : startedAt)) - startedAt : null;
+
+  function launchQuestion(raw: string) {
+    const q = raw.trim();
+    if (!q) return;
+    if (!skipPaywall && (accountTrialUsed || readTrialUsedFor(readDeskSession()?.email))) {
+      setPaywallOpen(true);
+      return;
+    }
+    const assigned = assignDeskTask(q, parseAgentTaskId(seed?.task ?? null));
+    const panel: DeskResultPanel = isNewsChatMessage(q) ? 'chat' : 'report';
+    const next = makeRunSeed({
+      question: q,
+      task: assigned?.id ?? null,
+      master: isLifeTask(assigned?.id) ? masterSlugFromText(q) : null,
+      panel,
+    });
+    writeRunSeed(next);
+    rememberRunQuestion(next.id, next.question);
+    setHistory(pushRunHistory(next));
+    startedRef.current = null;
+    setDraft('');
+    router.push(`/dashboard?entry=run&rid=${next.id}`);
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    launchQuestion(draft);
+  }
+
+  function openHistoryItem(item: DeskRunHistoryItem) {
+    const q = recallRunQuestion(item.id);
+    if (!q) {
+      setDraft(item.preview);
+      return;
+    }
+    startedRef.current = null;
+    writeRunSeed({
+      id: item.id,
+      question: q,
+      task: item.task,
+      master: null,
+      panel: 'report',
+      createdAt: item.createdAt,
+      title: item.title,
+      fresh: false,
+    });
+    setSteps([]);
+    setBriefs([]);
+    setAssembly(null);
+    setSpecialist(null);
+    setPhase('idle');
+    setSeed({
+      id: item.id,
+      question: q,
+      task: item.task,
+      master: null,
+      panel: 'report',
+      createdAt: item.createdAt,
+      title: item.title,
+      fresh: false,
+    });
+    router.push(`/dashboard?entry=run&rid=${item.id}`);
+  }
+
+  const title = seed?.title || 'Research run';
+
+  return (
+    <div className="agent-run">
+      <aside className={`agent-run-history ${historyOpen ? 'agent-run-history-open' : ''}`}>
+        <div className="agent-run-history-head">
+          <span>Ask history</span>
+          <Link href="/dashboard" className="agent-run-history-home">
+            Home
+          </Link>
+        </div>
+        <ul className="agent-run-history-list">
+          {history.length === 0 ? (
+            <li className="agent-run-history-empty">Sends from Home show up here.</li>
+          ) : (
+            history.map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={`agent-run-history-item ${item.id === seed?.id ? 'is-on' : ''}`}
+                  onClick={() => openHistoryItem(item)}
+                >
+                  <span className="agent-run-history-title">{item.title}</span>
+                  <span className="agent-run-history-preview">{item.preview}</span>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+      </aside>
+
+      <div className="agent-run-main">
+        <header className="agent-run-top">
+          <button
+            type="button"
+            className="agent-run-history-toggle"
+            onClick={() => setHistoryOpen((v) => !v)}
+          >
+            History
+          </button>
+          <h1>{title}</h1>
+          <Search className="agent-run-top-search" strokeWidth={2} aria-hidden />
+        </header>
+
+        <div className="agent-run-scroll" ref={scrollRef}>
+          {!seed ? (
+            <div className="agent-run-empty">
+              <p>No run yet. Ask from Home, or type below.</p>
+              <Link href="/dashboard" className="text-[#0052d9] font-semibold hover:underline">
+                Back to Home ask box
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="agent-run-user">
+                <div className="agent-run-user-bubble">{seed.question}</div>
+              </div>
+
+              <div className="agent-run-agent">
+                <div className="agent-run-agent-head">
+                  <span className="agent-run-agent-mark" aria-hidden>
+                    61
+                  </span>
+                  <div>
+                    <div className="agent-run-agent-name">Agents61</div>
+                    <div className="agent-run-agent-meta">
+                      {phase === 'running'
+                        ? 'Continuing the task…'
+                        : phase === 'done'
+                          ? elapsedLabel(durationMs)
+                          : 'Starting…'}
+                      {phase === 'running' ? (
+                        <span className="agent-run-agent-live"> · live tools</span>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="agent-run-steps" aria-live="polite">
+                  {steps.map((step) => {
+                    if (step.kind === 'think' || step.kind === 'status') {
+                      return (
+                        <p key={`${step.id}-${step.status ?? 'x'}`} className="agent-run-think">
+                          {step.label}
+                        </p>
+                      );
+                    }
+                    const Icon = toolIcon(step.tool);
+                    return (
+                      <div
+                        key={`${step.id}-${step.status ?? 'x'}`}
+                        className={`agent-run-tool agent-run-tool-${step.status ?? 'done'}`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
+                        <div className="min-w-0">
+                          <div className="agent-run-tool-label">
+                            {step.status === 'running' ? (
+                              <Loader2 className="h-3 w-3 animate-spin inline-block mr-1" />
+                            ) : null}
+                            {step.label}
+                          </div>
+                          {step.detail ? (
+                            <div className="agent-run-tool-detail">{step.detail}</div>
+                          ) : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {briefs.length > 0 ? (
+                    <div className="agent-run-seats">
+                      {briefs.map((b) => {
+                        const m = getMasterBySlug(b.slug);
+                        return m ? (
+                          <span key={b.slug} title={b.nameEn} className="inline-flex">
+                            <MasterAvatar master={m} size="xxs" />
+                          </span>
+                        ) : null;
+                      })}
+                      <span>
+                        {phase === 'running'
+                          ? `Masters writing · ${briefs.length}`
+                          : `Masters signed · ${briefs.length}`}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {error ? <p className="agent-run-error">{error}</p> : null}
+
+                  {phase === 'running' && steps.length === 0 ? (
+                    <p className="agent-run-think text-slate-400">Opening the desk…</p>
+                  ) : null}
+
+                  {phase === 'idle' && seed ? (
+                    <div className="agent-run-rerun">
+                      <p className="agent-run-think text-slate-500">
+                        This ask is in your history. Run it again to stream tools and the note.
+                      </p>
+                      <button type="button" onClick={() => void runConvene({ ...seed, fresh: true })}>
+                        Run again
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {liveNote ? (
+                  <article className="agent-run-note">
+                    <header>
+                      <p className="agent-run-note-kicker">Result</p>
+                      <h2>{liveNote.title}</h2>
+                      <p className="agent-run-note-sub">{liveNote.kicker}</p>
+                    </header>
+                    {liveNote.sections.map((section, index) => (
+                      <section key={`${section.heading}-${index}`}>
+                        <h3>{section.heading}</h3>
+                        {section.paragraphs.map((paragraph, paragraphIndex) => (
+                          <p key={`${index}-${paragraphIndex}`}>{paragraph}</p>
+                        ))}
+                      </section>
+                    ))}
+                    <p className="agent-run-note-foot">
+                      Research only. Not a rating. Not a buy button. Capital stays at your broker.
+                    </p>
+                  </article>
+                ) : null}
+              </div>
+            </>
+          )}
+        </div>
+
+        <form className="agent-run-float" onSubmit={onSubmit}>
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                onSubmit(e as unknown as FormEvent);
+              }
+            }}
+            rows={2}
+            placeholder="Ask a follow-up · @ masters · / skills"
+            aria-label="Ask a follow-up"
+            disabled={phase === 'running'}
+          />
+          <div className="agent-run-float-bar">
+            <span className="agent-run-float-hint">
+              {phase === 'running' ? 'Desk is working…' : 'Send opens another multi-step run'}
+            </span>
+            <button type="submit" disabled={phase === 'running' || !draft.trim()}>
+              Send
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <PaywallModal open={paywallOpen} remainingCount={0} onClose={() => setPaywallOpen(false)} />
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -20,7 +20,7 @@ import AskThinkingHarness from '@/components/workspace/AskThinkingHarness';
 import HomeFinanceDemos from '@/components/workspace/HomeFinanceDemos';
 import PaywallModal from '@/components/workspace/PaywallModal';
 import type { SuggestSelection } from '@/components/workspace/DeskModuleSuggest';
-import DeskThread, { type DeskResultPanel } from '@/components/workspace/DeskThread';
+import type { DeskResultPanel } from '@/components/workspace/DeskThread';
 import MasterAvatar from '@/components/masters/MasterAvatar';
 import { getMasterBySlug, MASTERS } from '@/lib/masters';
 import {
@@ -37,6 +37,7 @@ import {
 } from '@/lib/idea-presets';
 import { HOT_NEWS_FALLBACK, type HotNewsItem } from '@/lib/hot-news';
 import { isNewsChatMessage } from '@/lib/desk-news-chat';
+import { makeRunSeed, pushRunHistory, rememberRunQuestion, writeRunSeed } from '@/lib/desk-run-history';
 import { readTrialUsedFor, TRIAL_EVENT } from '@/lib/desk-trial';
 import { readDeskSession, SESSION_EVENT } from '@/lib/demo-session';
 import {
@@ -85,6 +86,7 @@ export default function WorkspaceHome({
   skipPaywall?: boolean;
   trialUsed?: boolean;
 }) {
+  const router = useRouter();
   const params = useSearchParams();
   const initialTask = parseAgentTaskId(params.get('task'));
   const askParam = (params.get('ask') ?? '').trim().slice(0, 2000);
@@ -396,11 +398,20 @@ export default function WorkspaceHome({
     setResultPanel(nextPanel);
     const hint = skillTask ?? (selection !== 'home' ? selection : null);
     const assigned = assignDeskTask(raw, hint);
+    const master = isLifeTask(assigned?.id) ? masterSlugFromText(raw) || skillMaster : null;
     setRunTask(assigned?.id ?? null);
-    setRunMaster(
-      isLifeTask(assigned?.id) ? masterSlugFromText(raw) || skillMaster : null
-    );
-    setMastersQ(full);
+    setRunMaster(master);
+    const seed = makeRunSeed({
+      question: full,
+      task: assigned?.id ?? null,
+      master,
+      panel: nextPanel === 'chat' ? 'chat' : 'report',
+    });
+    writeRunSeed(seed);
+    rememberRunQuestion(seed.id, seed.question);
+    pushRunHistory(seed);
+    setMastersQ(null);
+    router.push(`/dashboard?entry=run&rid=${seed.id}`);
   }
 
   function pickSkill(skill: DeskSkill) {
@@ -463,8 +474,9 @@ export default function WorkspaceHome({
             <p className="workspace-free-kicker">One free module</p>
             <h2>One free research task on this account</h2>
             <p>
-              Presets fill only the brief. Send once in the box — masters show their thinking, then the
-              note. The next task needs Analyst. No orders. Capital stays at your broker.
+              Presets fill only the brief. Send once — you jump to the run page: tools and thinking
+              stream down, then the note. The next task needs Analyst. No orders. Capital stays at your
+              broker.
             </p>
           </section>
         ) : !skipPaywall ? (
@@ -502,7 +514,7 @@ export default function WorkspaceHome({
                     : briefSource === 'skill'
                       ? 'Skill template is only the brief.'
                       : 'Sample is only the brief.'}{' '}
-                Edit it, then Send — masters take the rest in this box: thinking, then the note.
+                Edit it, then Send — opens the run page with tools, thinking, and the note.
               </p>
             ) : null}
 
@@ -557,25 +569,8 @@ export default function WorkspaceHome({
               disabled={attachBusy}
             />
 
-            {!mastersQ && askTouched && !typingDemo && draft.trim() ? (
+            {askTouched && !typingDemo && draft.trim() ? (
               <AskThinkingHarness draft={draft} phase="draft" />
-            ) : null}
-
-            {mastersQ ? (
-              <div className="workspace-home-inline-desk">
-                <DeskThread
-                  key={`${mastersQ.slice(0, 80)}:${resultPanel}:${runTask ?? ''}:${runMaster ?? ''}`}
-                  plan={plan}
-                  skipPaywall={skipPaywall}
-                  trialUsed={accountTrialUsed}
-                  initialQuestion={mastersQ}
-                  embedded
-                  task={runTask}
-                  master={runMaster}
-                  panel={resultPanel}
-                  seatCap={resultPanel === 'chat' ? 3 : null}
-                />
-              </div>
             ) : null}
 
             {attachments.length ? (
