@@ -187,10 +187,14 @@ export function resolvePrivateName(text: string): PrivateCompany | undefined {
   // Graduates must not resolve as private.
   if (resolveListedTicker(text)) return undefined;
   const q = text.toLowerCase();
+  let best: { c: PrivateCompany; at: number } | undefined;
   for (const c of PRIVATE_COMPANIES) {
-    if (q.includes(c.slug) || q.includes(c.name.toLowerCase())) return c;
+    const hits = [q.indexOf(c.slug), q.indexOf(c.name.toLowerCase())].filter((i) => i >= 0);
+    if (!hits.length) continue;
+    const at = Math.min(...hits);
+    if (!best || at < best.at) best = { c, at };
   }
-  return undefined;
+  return best?.c;
 }
 
 export function privateDeskPrompt(slug: string): string {

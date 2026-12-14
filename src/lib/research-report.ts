@@ -166,11 +166,11 @@ export function buildResearchReport(input: {
 }
 
 export function buildChatReply(report: ResearchReport): ChatReply {
-  const bullets = [
+  const substantive = [
     ...report.lead.slice(1, 4),
-    ...report.agreements.slice(0, 2),
     ...report.openQuestions.slice(0, 1).map((q) => `Open: ${q}`),
-  ]
+  ];
+  const bullets = (substantive.length >= 2 ? substantive : [...substantive, ...report.agreements.slice(0, 2)])
     .map((line) => clip(line, 160))
     .filter(Boolean)
     .slice(0, 4);

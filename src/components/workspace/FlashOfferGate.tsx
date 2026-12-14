@@ -11,6 +11,7 @@ import {
   flashCheckoutHref,
   formatFlashCountdown,
 } from '@/lib/flash-offer';
+import { readTrialUsed } from '@/lib/desk-trial';
 
 type FlashStatus = {
   active: boolean;
@@ -75,6 +76,8 @@ export default function FlashOfferGate({ eligible }: { eligible: boolean }) {
     if (alreadyPrompted()) return;
     if (banner) return;
     if (typeof document !== 'undefined' && document.querySelector('[data-desk-onboarding]')) return;
+    // Never pitch a discount before the account has spent its free research task.
+    if (!readTrialUsed()) return;
     shown.current = true;
     markPrompted();
     setModalOpen(true);

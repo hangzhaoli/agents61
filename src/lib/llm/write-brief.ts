@@ -300,10 +300,12 @@ export async function writeLlmBrief(opts: WriteBriefOpts): Promise<WrittenBrief>
   const lane = newsChat
     ? 'card'
     : persona?.modelLane ?? (master.group === 'debate' ? 'debate' : master.group === 'exit' ? 'verdict' : 'card');
-  const thinking = !newsChat && lane !== 'card';
-  const effort = thinking ? (plan === 'partners' ? 'max' : 'high') : undefined;
-  const timeoutMs = newsChat ? 18_000 : thinking ? 55_000 : 22_000;
-  const maxTokens = newsChat ? 900 : thinking ? 2800 : 1800;
+  // Pro thinking runs 45–60s per seat — too slow for a live run except on Partners.
+  const thinking = !newsChat && lane !== 'card' && plan === 'partners';
+  const effort = thinking ? 'high' : undefined;
+  const timeoutMs = newsChat ? 18_000 : thinking ? 60_000 : lane !== 'card' ? 40_000 : 25_000;
+  // Reasoning tokens count against max_tokens; too low a cap truncates the JSON.
+  const maxTokens = newsChat ? 900 : thinking ? 6000 : lane !== 'card' ? 2200 : 1800;
 
   const hard = persona?.hardRules?.slice(0, 3).map((r, i) => `${i + 1}. ${r}`).join('\n') ?? '';
   const looks = persona?.looksAt?.slice(0, 4).map((r) => `- ${r}`).join('\n') ?? '';
@@ -401,20 +403,38 @@ export async function writeLlmBrief(opts: WriteBriefOpts): Promise<WrittenBrief>
         .filter(Boolean)
         .join('\n');
 
+  const messages = [
+    { role: 'system' as const, content: system },
+    { role: 'user' as const, content: user },
+  ];
+  const attempt = async (retry: boolean) => {
+    const { content, model } = await deepseekChat(
+      retry
+        ? { lane: 'card', messages, thinking: false, timeoutMs: 25_000, maxTokens: 1800, temperature: 0.35 }
+        : {
+            lane,
+            messages,
+            thinking,
+            effort,
+            timeoutMs,
+            maxTokens,
+            temperature: newsChat ? 0.55 : thinking ? undefined : 0.35,
+          }
+    );
+    return { fields: parseFields(content), model };
+  };
+
   try {
-    const { content, model } = await deepseekChat({
-      lane,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-      thinking,
-      effort,
-      timeoutMs,
-      maxTokens,
-      temperature: newsChat ? 0.55 : thinking ? undefined : 0.35,
-    });
-    const fields = parseFields(content);
+    let result: Awaited<ReturnType<typeof attempt>>;
+    try {
+      result = await attempt(false);
+    } catch (first) {
+      if (newsChat) throw first;
+      const reason = first instanceof Error ? first.message : 'DeepSeek call failed';
+      console.error(`[write-brief] ${master.slug} retry on flash: ${reason}`);
+      result = await attempt(true);
+    }
+    const { fields, model } = result;
     const looksAt = newsChat
       ? fields.looksAt || 'Headline angle'
       : fields.looksAt || persona?.looksAt?.[0] || master.methodology.split('.')[0] || master.role;

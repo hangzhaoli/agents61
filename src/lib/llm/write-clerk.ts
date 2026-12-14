@@ -158,16 +158,17 @@ export async function enrichAssemblyWithClerk(
   ].join('\n');
 
   try {
+    // A 5–7 section note is ~3–4k output tokens: Pro thinking blows the timeout, Flash finishes in ~30s.
     const { content, model } = await deepseekChat({
-      lane: 'verdict',
+      lane: 'card',
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-      thinking: true,
-      effort: 'high',
-      timeoutMs: 90_000,
-      maxTokens: 4200,
+      thinking: false,
+      timeoutMs: 80_000,
+      maxTokens: 6000,
+      temperature: 0.35,
     });
     const obj = extractJson(content) as Record<string, unknown>;
     const executiveSummary = scrub(String(obj.executiveSummary ?? ''));
