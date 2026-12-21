@@ -1,0 +1,16 @@
+{
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "www.agents61.com" }],
+      "destination": "https://agents61.com/:path*",
+      "permanent": true
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/internal/prediction-paper?action=daily",
+      "schedule": "0 12 * * *"
+    }
+  ]
+}

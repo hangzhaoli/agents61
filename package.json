@@ -1,0 +1,45 @@
+{
+  "name": "agents61-repo",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint",
+    "smoke:packs": "npx --yes tsx src/lib/personas/source-pack/smoke.ts",
+    "paper:open": "node --env-file=.env.paper.local scripts/prediction-paper-book.mjs --min-gap 3 --limit 4",
+    "paper:settle": "node --env-file=.env.paper.local scripts/prediction-paper-book.mjs --settle",
+    "paper:daily": "node --env-file=.env.paper.local scripts/prediction-paper-daily.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.3.1",
+    "@polymarket/clob-client": "^5.8.1",
+    "@supabase/ssr": "^0.12.6",
+    "@supabase/supabase-js": "^2.114.0",
+    "@waffo/pancake-ts": "^0.19.1",
+    "ethers": "^5.8.0",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.37.0",
+    "mcp-handler": "^2.3.0",
+    "next": "16.3.3",
+    "qrcode": "^1.5.4",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "unpdf": "^1.8.1",
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.3.3",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
